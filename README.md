@@ -1,6 +1,6 @@
-# Library Management System
+# Library Management System GUI
 
-A Java command-line application for managing a small library's book catalogue, student registry, staff, and borrowing/return transactions. The project uses a layered package structure and text-file persistence.
+This is a system with a Graphical interface built over the CLI project from last time.
 
 ## Team Members
 
@@ -12,7 +12,7 @@ The team responsible for building and preparing this system and presentation.
 4. Yon Bunyong
 5. Tola Somethea
 
-## Table of Contents
+## Table of Contents (Subject to Change)
 
 - [Overview](#overview)
 - [Current Features](#current-features)
