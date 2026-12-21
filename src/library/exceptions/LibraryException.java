@@ -1,4 +1,4 @@
-package library.exception;
+package library.exceptions;
 
 // ===== Shared error type and validation rules (used by Library and MainMenu) =====
 

@@ -1,16 +1,16 @@
-package library.ui;
+package library.uis;
 
 import java.time.LocalDate;
 import java.util.NoSuchElementException;
 import java.util.Scanner;
 
-import library.exception.LibraryException;
-import library.model.Book;
-import library.model.LoanTransaction;
-import library.model.Student;
-import library.service.LibraryService;
-import library.service.StudentRegistryService;
-import library.util.Validator;
+import library.exceptions.LibraryException;
+import library.models.Student;
+import library.models.catalogs.Book;
+import library.models.loans.Loan;
+import library.services.LibraryService;
+import library.services.StudentRegistryService;
+import library.utils.Validator;
 
 // ===== Console menu (started by Library.run()) =====
 
@@ -306,14 +306,14 @@ public class MainMenu {
         int staffId = askId("Lending staff ID");
         double rate = ask("Fee's Rate", raw -> Validator.parseDouble("Fee's Rate", raw));
 
-        LoanTransaction t = libService.lendBook(bookId, borrowerId, staffId, rate);
+        Loan t = libService.lendBook(bookId, borrowerId, staffId, rate);
         System.out.println("  Loan #" + t.getId() + " created: \"" + t.getBookLoan().getTitle()
                 + "\" -> " + t.getBorrower().getName() + ", due " + t.getDateDue() + ".");
     }
 
     private void returnBook() throws LibraryException {
         int bookId = askId("Book ID to return");
-        LoanTransaction t = libService.recieveBook(bookId);
+        Loan t = libService.recieveBook(bookId);
         System.out.println("  Returned: \"" + t.getBookLoan().getTitle() + "\" from " + t.getBorrower().getName() + ".");
         long late = t.getDaysLate();
         double fee = t.getLateFee();

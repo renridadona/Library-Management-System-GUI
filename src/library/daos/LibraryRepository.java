@@ -1,21 +1,21 @@
-package library.repository;
+package library.daos;
 
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
-import library.exception.LibraryException;
-import library.model.Book;
-import library.model.Library;
-import library.model.LoanTransaction;
-import library.model.Staff;
-import library.model.Student;
-import library.model.User;
-import library.service.LibraryService;
-import library.service.StudentRegistryService;
-import library.ui.TablePrinter;
-import library.util.FileManager;
+import library.exceptions.LibraryException;
+import library.models.Library;
+import library.models.Student;
+import library.models.catalogs.Book;
+import library.models.loans.Loan;
+import library.models.users.Staff;
+import library.models.users.User;
+import library.services.LibraryService;
+import library.services.StudentRegistryService;
+import library.uis.TablePrinter;
+import library.utils.FileManager;
 
 public class LibraryRepository {
    
@@ -194,7 +194,7 @@ public class LibraryRepository {
         String[] headers = {"ID", "Book", "Borrower", "Lender", "Date Loaned", "Date Due", "Date Returned", "Status", "Rate", "Late Fees"};
         int count = 0;
         
-        for (LoanTransaction t : library.getLoans()) {
+        for (Loan t : library.getLoans()) {
             rows.add(new String[] {
                 String.valueOf(t.getId()),
                 t.getBookLoan().getTitle(),
@@ -222,7 +222,7 @@ public class LibraryRepository {
         String[] headers = {"ID", "Book", "Borrower", "Date Loaned", "Date Due", "Status", "Days Late", "Rate", "Late Fees"};
         int count = 0;
         
-        for (LoanTransaction t : library.getLoans()) {
+        for (Loan t : library.getLoans()) {
             if (t.getDateReturned() == null) {
                     rows.add(new String[] {
                     String.valueOf(t.getId()),
@@ -251,7 +251,7 @@ public class LibraryRepository {
         String[] headers = {"ID", "Book", "Borrower", "Date Loaned", "Date Due", "Days Late", "Rate", "Late Fees"};
         int count = 0;
         
-        for (LoanTransaction t : library.getLoans()) {
+        for (Loan t : library.getLoans()) {
             if (t.isOverdue()) {
                     rows.add(new String[] {
                     String.valueOf(t.getId()),
@@ -278,7 +278,7 @@ public class LibraryRepository {
     // ----- Books -----
 
     // method lend book
-    public LoanTransaction lendBook(Book bookloan, User borrower, Staff assignedLender, double rate) {
+    public Loan lendBook(Book bookloan, User borrower, Staff assignedLender, double rate) {
         if (!addLoans(library.getNextLoanTransactionId(), bookloan, borrower, assignedLender, rate))
             return null;
         bookloan.setStatus(false);
@@ -287,7 +287,7 @@ public class LibraryRepository {
     }
 
     // lend book (overrides the default users' due date)
-    public LoanTransaction lendBook(Book bookloan, User borrower, Staff assignedLender, LocalDate DateDue, double rate) {
+    public Loan lendBook(Book bookloan, User borrower, Staff assignedLender, LocalDate DateDue, double rate) {
         if (bookloan.getStatusBool() == false){
             return null;
         }
@@ -300,7 +300,7 @@ public class LibraryRepository {
 
     // return the book
     public boolean returnBook(int id) throws LibraryException {
-        for (LoanTransaction t : library.getLoans()) 
+        for (Loan t : library.getLoans()) 
             if (t.getBookLoan().getId() == id && t.getDateReturned() == null) {
                 t.setDateReturned(LocalDate.now());
                 t.getBookLoan().setStatus(true);
@@ -366,7 +366,7 @@ public class LibraryRepository {
 
     // create the transaction
     public boolean addLoans(int id, Book bookLoan, User borrower, Staff assignedLender, double rate) {
-        LoanTransaction t = new LoanTransaction(id, bookLoan, borrower, assignedLender, rate);
+        Loan t = new Loan(id, bookLoan, borrower, assignedLender, rate);
         if (!library.getLoans().add(t)) return false;
         if (t.getId() >= library.getNextLoanTransactionId()) 
             library.setNextLoanTransactionId(t.getId() + 1);
@@ -374,28 +374,28 @@ public class LibraryRepository {
     }
 
     public boolean addLoans(int id, Book bookLoan, User borrower, Staff assignedLender, LocalDate dateLoaned, LocalDate dateDue, LocalDate dateReturned, double rate) {
-        LoanTransaction t = new LoanTransaction(id, bookLoan, borrower, assignedLender, dateLoaned, dateDue, dateReturned, rate);
+        Loan t = new Loan(id, bookLoan, borrower, assignedLender, dateLoaned, dateDue, dateReturned, rate);
         if (!library.getLoans().add(t)) return false;
         if (t.getId() >= library.getNextLoanTransactionId()) 
             library.setNextLoanTransactionId(t.getId() + 1);
         return true;
     }
 
-    public LoanTransaction findActiveLoan(int bookId) {
-        for (LoanTransaction t : getLoans())
+    public Loan findActiveLoan(int bookId) {
+        for (Loan t : getLoans())
             if (!t.isReturned() && t.getBookLoan().getId() == bookId) return t;
         return null;
     }
 
     public int countActiveLoans(User u) {
         int count = 0;
-        for (LoanTransaction t : getLoans())
+        for (Loan t : getLoans())
             if (!t.isReturned() && t.getBorrower().getId() == u.getId()) count++;
         return count;
     }
 
     public boolean hasOverdueLoan(User u) {
-        for (LoanTransaction t : getLoans())
+        for (Loan t : getLoans())
             if (t.getBorrower().getId() == u.getId() && t.isOverdue()) return true;
         return false;
     }
@@ -403,7 +403,7 @@ public class LibraryRepository {
     // Get ArrayList
     public List<Book> getBooks() { return (library.getBooks()); }
     public List<User> getUsers() { return library.getUsers(); }
-    public List<LoanTransaction> getLoans() { return library.getLoans(); }
+    public List<Loan> getLoans() { return library.getLoans(); }
 
     public void load(LibraryService lib, StudentRegistryService reg) throws IOException, LibraryException { FileManager.load(lib, reg); }
     public void save(LibraryService lib, StudentRegistryService reg) throws IOException { FileManager.save(lib, reg); }
