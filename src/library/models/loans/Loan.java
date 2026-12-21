@@ -1,7 +1,7 @@
 package library.models.loans;
 
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
+import java.util.List;
 
 import library.models.catalogs.BookCopy;
 import library.models.users.Staff;
@@ -16,17 +16,24 @@ public class Loan {
     private User borrower;
 
     private int loanedByStaffId;
-    private Staff loanedBySaff;
+    private Staff loanedByStaff;
 
-    private int recievedByStaffId;
-    private Staff recievedByStaff;
+    private Integer receivedByStaffId;
+    private Staff receivedByStaff;
 
     private LocalDateTime loanedAt;
     private LocalDateTime dueAt;
     private LocalDateTime returnedAt;
 
-    private double rate = 0.5;
+    private List<Fine> fines;
 
+    public List<Fine> getFines() {
+        return fines;
+    }
+
+    public void setFines(List<Fine> fines) {
+        this.fines = fines;
+    }
 
     public int getId() {
         return id;
@@ -76,28 +83,28 @@ public class Loan {
         this.loanedByStaffId = loanedByStaffId;
     }
 
-    public Staff getLoanedBySaff() {
-        return loanedBySaff;
+    public Staff getLoanedByStaff() {
+        return loanedByStaff;
     }
 
-    public void setLoanedBySaff(Staff loanedBySaff) {
-        this.loanedBySaff = loanedBySaff;
+    public void setLoanedByStaff(Staff loanedByStaff) {
+        this.loanedByStaff = loanedByStaff;
     }
 
-    public int getRecievedByStaffId() {
-        return recievedByStaffId;
+    public Integer getReceivedByStaffId() {
+        return receivedByStaffId;
     }
 
-    public void setRecievedByStaffId(int recievedByStaffId) {
-        this.recievedByStaffId = recievedByStaffId;
+    public void setReceivedByStaffId(Integer receivedByStaffId) {
+        this.receivedByStaffId = receivedByStaffId;
     }
 
-    public Staff getRecievedByStaff() {
-        return recievedByStaff;
+    public Staff getReceivedByStaff() {
+        return receivedByStaff;
     }
 
-    public void setRecievedByStaff(Staff recievedByStaff) {
-        this.recievedByStaff = recievedByStaff;
+    public void setReceivedByStaff(Staff receivedByStaff) {
+        this.receivedByStaff = receivedByStaff;
     }
 
     public LocalDateTime getLoanedAt() {
@@ -123,38 +130,4 @@ public class Loan {
     public void setReturnedAt(LocalDateTime returnedAt) {
         this.returnedAt = returnedAt;
     }
-
-    public double getRate() {
-        return rate;
-    }
-
-    public void setRate(double rate) {
-        this.rate = rate;
-    }
-
-    public boolean isReturned() {
-        return returnedAt != null;
-    }
-
-    public boolean isOverdue() {
-        return !isReturned() && LocalDateTime.now().isAfter(dueAt);
-    }
-
-    public LoanStatus getStatus() {
-        if (isReturned()) return LoanStatus.RETURNED;
-        if (isOverdue()) return LoanStatus.OVERDUE;
-        return LoanStatus.BORROWED;
-    }
-
-    /** Days past the due date (0 if on time). Uses today's date if not yet returned. */
-    public long getDaysLate() {
-        LocalDateTime end = isReturned() ? returnedAt : LocalDateTime.now();
-        return Math.max(0, ChronoUnit.DAYS.between((dueAt), end));
-    }
-
-    //** Gets the late return fee based on the rate of the loan */
-    public double getLateFee() {
-        return (double)getDaysLate() * rate;
-    }
-
 }

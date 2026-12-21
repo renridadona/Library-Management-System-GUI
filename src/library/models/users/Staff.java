@@ -1,16 +1,17 @@
 package library.models.users;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 public class Staff {
     private int id;
     private int userId;
-    private User user = null;
+    private User user;
     private LocalDateTime hiredAt;
     private String position;
     private Role role = Role.STAFF;
     private int maxActiveLoans = 5;
-    private double salary;
+    private BigDecimal salary;
 
     public int getId() {
         return id;
@@ -48,10 +49,10 @@ public class Staff {
     public void setRole(Role role) {
         this.role = role;
     }
-    public double getSalary() {
+    public BigDecimal getSalary() {
         return salary;
     }
-    public void setSalary(double salary) {
+    public void setSalary(BigDecimal salary) {
         this.salary = salary;
     }
     public int getMaxActiveLoans() {

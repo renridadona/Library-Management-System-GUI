@@ -1,7 +1,6 @@
 package library.models.catalogs;
 
 import java.util.List;
-import java.util.Locale.Category;
 
 public class Book {
     private int id;
@@ -11,7 +10,7 @@ public class Book {
     private int categoryId;
     private int publicationYear;
 
-    private List<Author> authors; // many-to-many
+    private String author;
     private Category category;
     private List<BookCopy> copies;
 
@@ -78,16 +77,16 @@ public class Book {
     public void setCopies(List<BookCopy> copies) {
         this.copies = copies;
     }
-
-    public List<Author> getAuthors() {
-        return authors;
-    }
-    
-    public void setAuthors(List<Author> authors) {
-        this.authors = authors;
-    }
     
     @Override public String toString(){
-        return id+ " | " + title + " | " + authors + " | " + publicationYear;
+        return id+ " | " + title + " | " + author + " | " + publicationYear;
+    }
+
+    public String getAuthor() {
+        return author;
+    }
+
+    public void setAuthor(String author) {
+        this.author = author;
     }
 }

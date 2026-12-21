@@ -1,15 +1,13 @@
 package library.models.users;
 
-public abstract class User {
+public class User {
     private int id;
     private String firstName;
     private String lastName;
     private String email;
-    private Member member;
-    private Staff staff;
     private Gender gender;
     private String phone;
-    private String password;
+    private String passwordHash;
     private boolean isActive;
 
     public int getId() {
@@ -36,18 +34,6 @@ public abstract class User {
     public void setEmail(String email) {
         this.email = email;
     }
-    public Member getMember() {
-        return member;
-    }
-    public void setMember(Member member) {
-        this.member = member;
-    }
-    public Staff getStaff() {
-        return staff;
-    }
-    public void setStaff(Staff staff) {
-        this.staff = staff;
-    }
     public Gender getGender() {
         return gender;
     }
@@ -60,11 +46,11 @@ public abstract class User {
     public void setPhone(String phone) {
         this.phone = phone;
     }
-    public String getPassword() {
-        return password;
+    public String getPasswordHash() {
+        return passwordHash;
     }
-    public void setPassword(String password) {
-        this.password = password;
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
     }
     public boolean isActive() {
         return isActive;

@@ -8,8 +8,8 @@ import library.models.loans.Loan;
 public class Member {
     private int id;
     private int userId;
-    private User user = null;
-    private String MembershipNumber;
+    private User user;
+    private String membershipNumber;
     private LocalDateTime joinedAt;
     private Role role = Role.MEMBER;
     private MemberStatus status = MemberStatus.ACTIVE;
@@ -29,10 +29,10 @@ public class Member {
         this.user = user;
     }
     public String getMembershipNumber() {
-        return MembershipNumber;
+        return membershipNumber;
     }
     public void setMembershipNumber(String membershipNumber) {
-        MembershipNumber = membershipNumber;
+        this.membershipNumber = membershipNumber;
     }
     public LocalDateTime getJoinedAt() {
         return joinedAt;

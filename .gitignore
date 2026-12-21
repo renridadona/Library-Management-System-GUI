@@ -1,8 +1,8 @@
 # Ignore files
 bin/*
-src/library/storage/*out/
+*.class
 src/out/
-src/library/storage/*
+src/library/utils/DatabaseConnection.java
 
 # Ignore any .Class files
 *.class
