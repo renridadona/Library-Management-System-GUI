@@ -1,39 +1,121 @@
 package library.daos;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.List;
 
 import library.interfaces.CrudService;
 import library.models.catalogs.Category;
+import library.utils.DatabaseConnection;
+import library.utils.DatabaseHelper;
 
-public class CategoryDao implements CrudService<Category>{
+/**
+ * JDBC persistence for categories.
+ *
+ * <p>Expects a {@code categories} table with {@code id}, {@code name}, and
+ * {@code description} columns. The database is expected to generate {@code id}.</p>
+ */
+public class CategoryDao implements CrudService<Category> {
+
+    private static final String SELECT_COLUMNS = "id, name, description";
 
     @Override
     public Category findById(int id) {
-        // TODO Auto-generated method stub
-        return null;
+        String sql = "SELECT " + SELECT_COLUMNS + " FROM categories WHERE id = ?";
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, id);
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next() ? mapCategory(resultSet) : null;
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Failed to find category with id " + id + ".", exception);
+        }
     }
 
     @Override
     public List<Category> listAll() {
-        // TODO Auto-generated method stub
-        return null;
+        String sql = "SELECT " + SELECT_COLUMNS + " FROM categories ORDER BY id";
+        List<Category> categories = new ArrayList<>();
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet resultSet = statement.executeQuery()) {
+            while (resultSet.next()) {
+                categories.add(mapCategory(resultSet));
+            }
+            return categories;
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Failed to list categories.", exception);
+        }
     }
 
     @Override
     public boolean create(Category entity) {
-        // TODO Auto-generated method stub
-        return false;
+        String sql = "INSERT INTO categories (name, description) VALUES (?, ?)";
+        int[] generatedId = {-1};
+
+        boolean created = DatabaseHelper.inTransaction(connection -> {
+            try (PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+                statement.setString(1, entity.getName());
+                statement.setString(2, entity.getDescription());
+
+                if (statement.executeUpdate() != 1) {
+                    return false;
+                }
+
+                try (ResultSet keys = statement.getGeneratedKeys()) {
+                    if (keys.next()) {
+                        generatedId[0] = keys.getInt(1);
+                    }
+                }
+                return true;
+            }
+        });
+
+        if (created && generatedId[0] >= 0) {
+            entity.setId(generatedId[0]);
+        }
+        return created;
     }
 
     @Override
     public boolean update(Category entity) {
-        // TODO Auto-generated method stub
-        return false;
+        String sql = "UPDATE categories SET name = ?, description = ? WHERE id = ?";
+
+        return DatabaseHelper.inTransaction(connection -> {
+            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                statement.setString(1, entity.getName());
+                statement.setString(2, entity.getDescription());
+                statement.setInt(3, entity.getId());
+                return statement.executeUpdate() > 0;
+            }
+        });
     }
-    
+
     @Override
     public boolean delete(int id) {
-        // TODO Auto-generated method stub
-        return false;
+        String sql = "DELETE FROM categories WHERE id = ?";
+
+        return DatabaseHelper.inTransaction(connection -> {
+            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                statement.setInt(1, id);
+                return statement.executeUpdate() > 0;
+            }
+        });
+    }
+
+    private Category mapCategory(ResultSet resultSet) throws SQLException {
+        Category category = new Category();
+        category.setId(resultSet.getInt("id"));
+        category.setName(resultSet.getString("name"));
+        category.setDescription(resultSet.getString("description"));
+        return category;
     }
 }
