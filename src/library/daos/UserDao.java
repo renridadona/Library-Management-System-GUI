@@ -36,5 +36,4 @@ public class UserDao implements CrudService<User> {
         // TODO Auto-generated method stub
         return false;
     }
-    
 }
