@@ -19,13 +19,13 @@ public final class DatabaseHelper {
                 return changed;
             } catch (SQLException exception) {
                 rollback(connection, exception);
-                throw new IllegalStateException("Category write transaction failed.", exception);
+                throw new IllegalStateException("Database write transaction failed.", exception);
             } catch (RuntimeException exception) {
                 rollback(connection, exception);
                 throw exception;
             }
         } catch (SQLException exception) {
-            throw new IllegalStateException("Could not open or close the category database transaction.", exception);
+            throw new IllegalStateException("Could not open or close the database transaction.", exception);
         }
     }
 
