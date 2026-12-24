@@ -3,6 +3,7 @@ package library.services;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Locale;
+
 import library.daos.StaffDao;
 import library.exceptions.LibraryException;
 import library.models.users.Role;
@@ -69,6 +70,27 @@ public final class StaffService {
             throw new LibraryException("Admin provisioning contains invalid data.", exception);
         } catch (IllegalStateException exception) {
             throw new LibraryException("Admin provisioning could not be completed.", exception);
+        } finally {
+            Arrays.fill(rawPassword, '\0');
+        }
+    }
+
+    /** Creates the first administrator only when no user accounts exist. */
+    public Staff bootstrapFirstAdmin(User account, char[] rawPassword, Staff profile)
+            throws LibraryException {
+        prepareProvisioning(account, rawPassword, profile);
+        User normalized = copyWithoutPassword(account);
+        try {
+            normalized.setEmail(normalizeEmail(account.getEmail()));
+            normalized.setPasswordHash(passwordHasher.hash(rawPassword));
+            if (!staffDao.bootstrapFirstAdmin(normalized, profile)) {
+                throw new LibraryException("First-admin bootstrap was refused because an account already exists.");
+            }
+            return staffDao.findByUserId(normalized.getId());
+        } catch (IllegalArgumentException exception) {
+            throw new LibraryException("Administrator bootstrap details are invalid.", exception);
+        } catch (IllegalStateException exception) {
+            throw new LibraryException("The first administrator could not be provisioned.", exception);
         } finally {
             Arrays.fill(rawPassword, '\0');
         }

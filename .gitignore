@@ -2,8 +2,8 @@
 bin/*
 src/out/
 
-# Ignore actual DB connection configuration
-src/library/utils/DatabaseConnection.java
+# Ignore local DB credentials
+database/local.properties
 
 # Ignore any .Class files
 *.class

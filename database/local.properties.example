@@ -1,0 +1,4 @@
+# Copy this file to local.properties and set values for your local PostgreSQL instance.
+db.url=jdbc:postgresql://localhost:5432/lmsdb
+db.user=DB_USER
+db.password=SUPER_SECRET_PASSWORD

@@ -10,6 +10,7 @@ import java.sql.Types;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+
 import library.interfaces.CrudService;
 import library.models.users.Gender;
 import library.models.users.Role;
@@ -309,6 +310,85 @@ public class StaffDao implements CrudService<Staff> {
                 if (statement.executeUpdate() != 1) return false;
             }
             return true;
+        });
+
+        if (created) {
+            user.setId(ids[0]);
+            user.setRole(Role.ADMIN);
+            user.setActive(true);
+            staff.setId(ids[1]);
+            staff.setUserId(ids[0]);
+            staff.setUser(user);
+        }
+        return created;
+    }
+
+    /** Bootstraps the first administrator only while the users table is empty. */
+    public boolean bootstrapFirstAdmin(User user, Staff staff) {
+        if (user == null) throw new IllegalArgumentException("User must not be null.");
+        if (staff == null) throw new IllegalArgumentException("Staff profile must not be null.");
+        requireText(user.getFirstName(), "First name");
+        requireText(user.getLastName(), "Last name");
+        requireText(user.getEmail(), "Email");
+        requireText(user.getPasswordHash(), "Password hash");
+        if (staff.getMaxActiveLoans() < 0) throw new IllegalArgumentException("Maximum active loans must not be negative.");
+        if (staff.getSalary() != null && staff.getSalary().signum() < 0) {
+            throw new IllegalArgumentException("Salary must not be negative.");
+        }
+
+        String insertUser = "INSERT INTO users (first_name, last_name, role, email, gender, phone, password_hash, is_active) "
+                + "VALUES (?, ?, 'STAFF', ?, ?, ?, ?, TRUE)";
+        String insertStaff = "INSERT INTO staff (user_id, hired_at, position, max_active_loans, salary) "
+                + "VALUES (?, COALESCE(?, CURRENT_TIMESTAMP), ?, ?, ?)";
+        String promote = "UPDATE users SET role = 'ADMIN' WHERE id = ? AND role = 'STAFF'";
+        int[] ids = {-1, -1};
+
+        boolean created = DatabaseHelper.inTransaction(connection -> {
+            try (Statement lock = connection.createStatement()) {
+                lock.execute("LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE");
+            }
+            try (PreparedStatement existing = connection.prepareStatement("SELECT EXISTS (SELECT 1 FROM users)")) {
+                try (ResultSet resultSet = existing.executeQuery()) {
+                    if (!resultSet.next() || resultSet.getBoolean(1)) return false;
+                }
+            }
+
+            try (PreparedStatement statement = connection.prepareStatement(insertUser, Statement.RETURN_GENERATED_KEYS)) {
+                statement.setString(1, user.getFirstName().trim());
+                statement.setString(2, user.getLastName().trim());
+                statement.setString(3, user.getEmail().trim().toLowerCase(java.util.Locale.ROOT));
+                if (user.getGender() == null) statement.setNull(4, Types.VARCHAR);
+                else statement.setString(4, user.getGender().name());
+                if (user.getPhone() == null || user.getPhone().isBlank()) statement.setNull(5, Types.VARCHAR);
+                else statement.setString(5, user.getPhone().trim());
+                statement.setString(6, user.getPasswordHash());
+                if (statement.executeUpdate() != 1) return false;
+                try (ResultSet keys = statement.getGeneratedKeys()) {
+                    if (!keys.next()) throw new SQLException("The database did not return the first admin user id.");
+                    ids[0] = keys.getInt(1);
+                }
+            }
+
+            try (PreparedStatement statement = connection.prepareStatement(insertStaff, Statement.RETURN_GENERATED_KEYS)) {
+                statement.setInt(1, ids[0]);
+                if (staff.getHiredAt() == null) statement.setNull(2, Types.TIMESTAMP);
+                else statement.setTimestamp(2, Timestamp.valueOf(staff.getHiredAt()));
+                if (staff.getPosition() == null || staff.getPosition().isBlank()) statement.setNull(3, Types.VARCHAR);
+                else statement.setString(3, staff.getPosition().trim());
+                statement.setInt(4, staff.getMaxActiveLoans());
+                if (staff.getSalary() == null) statement.setNull(5, Types.NUMERIC);
+                else statement.setBigDecimal(5, staff.getSalary());
+                if (statement.executeUpdate() != 1) return false;
+                try (ResultSet keys = statement.getGeneratedKeys()) {
+                    if (!keys.next()) throw new SQLException("The database did not return the first admin staff id.");
+                    ids[1] = keys.getInt(1);
+                }
+            }
+
+            try (PreparedStatement statement = connection.prepareStatement(promote)) {
+                statement.setInt(1, ids[0]);
+                return statement.executeUpdate() == 1;
+            }
         });
 
         if (created) {

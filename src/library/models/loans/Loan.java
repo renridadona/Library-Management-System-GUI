@@ -1,5 +1,6 @@
 package library.models.loans;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -24,6 +25,7 @@ public class Loan {
     private LocalDateTime loanedAt;
     private LocalDateTime dueAt;
     private LocalDateTime returnedAt;
+    private BigDecimal fineRatePerDay;
 
     private List<Fine> fines;
 
@@ -129,5 +131,13 @@ public class Loan {
 
     public void setReturnedAt(LocalDateTime returnedAt) {
         this.returnedAt = returnedAt;
+    }
+
+    public BigDecimal getFineRatePerDay() {
+        return fineRatePerDay;
+    }
+
+    public void setFineRatePerDay(BigDecimal fineRatePerDay) {
+        this.fineRatePerDay = fineRatePerDay;
     }
 }

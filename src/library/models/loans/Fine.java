@@ -2,6 +2,7 @@ package library.models.loans;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+
 import library.models.users.Staff;
 
 public class Fine {
@@ -16,6 +17,7 @@ public class Fine {
     private Integer paidByStaffId;
     private Staff paidByStaff;
     private BigDecimal fineRate;
+    private PaymentMethod paymentMethod;
 
     public int getId() {
         return id;
@@ -82,5 +84,13 @@ public class Fine {
     }
     public void setFineRate(BigDecimal fineRate) {
         this.fineRate = fineRate;
+    }
+
+    public PaymentMethod getPaymentMethod() {
+        return paymentMethod;
+    }
+
+    public void setPaymentMethod(PaymentMethod paymentMethod) {
+        this.paymentMethod = paymentMethod;
     }
 }

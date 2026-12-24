@@ -1,19 +1,23 @@
 package library.daos;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.sql.Timestamp;
-import java.sql.Types;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+
 import library.interfaces.CrudService;
 import library.models.loans.Fine;
+import library.models.loans.FineAdjustment;
 import library.models.loans.FineStatus;
 import library.models.loans.Loan;
+import library.models.loans.PaymentMethod;
 import library.models.users.Staff;
 import library.utils.DatabaseConnection;
 import library.utils.DatabaseHelper;
@@ -22,7 +26,7 @@ import library.utils.DatabaseHelper;
 public class FineDao implements CrudService<Fine> {
 
     private static final String SELECT_COLUMNS = "id, loan_id, days_overdue, amount, issued_at, "
-            + "paid_at, status, paid_by_staff_id, fine_rate";
+            + "paid_at, status, paid_by_staff_id, fine_rate, payment_method";
 
     @Override
     public Fine findById(int id) {
@@ -30,7 +34,7 @@ public class FineDao implements CrudService<Fine> {
         String sql = "SELECT " + SELECT_COLUMNS + " FROM fines WHERE id = ?";
 
         try (Connection connection = DatabaseConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+                PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, id);
             try (ResultSet resultSet = statement.executeQuery()) {
                 return resultSet.next() ? mapFine(resultSet) : null;
@@ -47,7 +51,7 @@ public class FineDao implements CrudService<Fine> {
         List<Fine> fines = new ArrayList<>();
 
         try (Connection connection = DatabaseConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+                PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, loanId);
             try (ResultSet resultSet = statement.executeQuery()) {
                 while (resultSet.next()) {
@@ -66,8 +70,8 @@ public class FineDao implements CrudService<Fine> {
         List<Fine> fines = new ArrayList<>();
 
         try (Connection connection = DatabaseConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql);
-             ResultSet resultSet = statement.executeQuery()) {
+                PreparedStatement statement = connection.prepareStatement(sql);
+                ResultSet resultSet = statement.executeQuery()) {
             while (resultSet.next()) {
                 fines.add(mapFine(resultSet));
             }
@@ -77,65 +81,162 @@ public class FineDao implements CrudService<Fine> {
         }
     }
 
-    @Override
-    public boolean create(Fine entity) {
-        requireFine(entity, false);
-        String sql = "INSERT INTO fines (loan_id, days_overdue, amount, issued_at, paid_at, status, "
-                + "paid_by_staff_id, fine_rate) VALUES (?, ?, ?, COALESCE(?, CURRENT_TIMESTAMP), ?, ?, ?, ?)";
-        int[] generatedId = {-1};
-        LocalDateTime issuedAt = entity.getIssuedAt();
+    /**
+     * Calculates or refreshes an overdue fine; returned fines use returned_at as
+     * the cutoff.
+     */
+    public Fine calculateOverdueForLoan(int actorUserId, int loanId, LocalDateTime calculatedAt) {
+        requireId(actorUserId, "acting user");
+        requireId(loanId, "loan");
+        requireTimestamp(calculatedAt);
+        boolean processed = DatabaseHelper.inTransaction(connection -> {
+            if (lockActiveActorStaffId(connection, actorUserId) == null)
+                return false;
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "SELECT id FROM loans WHERE id = ? FOR UPDATE")) {
+                statement.setInt(1, loanId);
+                try (ResultSet resultSet = statement.executeQuery()) {
+                    if (!resultSet.next())
+                        return false;
+                }
+            }
+            calculateForLoan(connection, loanId, calculatedAt);
+            return true;
+        });
+        return processed ? findByLoanId(loanId).stream().findFirst().orElse(null) : null;
+    }
 
-        boolean created = DatabaseHelper.inTransaction(connection -> {
-            try (PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-                bindFine(statement, entity, issuedAt);
-                if (statement.executeUpdate() != 1) {
+    /**
+     * Recalculates eligible active and returned overdue loans in one transaction.
+     */
+    public List<Fine> calculateAllOverdue(int actorUserId, LocalDateTime calculatedAt) {
+        requireId(actorUserId, "acting user");
+        requireTimestamp(calculatedAt);
+        List<Integer> processedLoanIds = new ArrayList<>();
+        boolean processed = DatabaseHelper.inTransaction(connection -> {
+            if (lockActiveActorStaffId(connection, actorUserId) == null)
+                return false;
+            String sql = "SELECT id FROM loans WHERE due_at::date < ? "
+                    + "AND (returned_at IS NULL OR returned_at::date > due_at::date) ORDER BY id FOR UPDATE";
+            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                statement.setObject(1, calculatedAt.toLocalDate());
+                try (ResultSet resultSet = statement.executeQuery()) {
+                    while (resultSet.next())
+                        processedLoanIds.add(resultSet.getInt("id"));
+                }
+            }
+            for (int loanId : processedLoanIds)
+                calculateForLoan(connection, loanId, calculatedAt);
+            return true;
+        });
+        if (!processed || processedLoanIds.isEmpty())
+            return List.of();
+
+        List<Fine> results = new ArrayList<>();
+        for (int loanId : processedLoanIds) {
+            Fine fine = findByLoanId(loanId).stream().findFirst().orElse(null);
+            if (fine != null)
+                results.add(fine);
+        }
+        return results;
+    }
+
+    /** Adjusts only an unpaid fine and appends an immutable audit record. */
+    public boolean adjustUnpaidFine(int actorUserId, int fineId, BigDecimal newAmount, String reason) {
+        requireId(actorUserId, "acting user");
+        requireId(fineId, "fine");
+        requireAmount(newAmount, "New fine amount");
+        requireText(reason, "Adjustment reason");
+        int[] staffId = { -1 };
+        return DatabaseHelper.inTransaction(connection -> {
+            Integer authorizedStaffId = lockActiveActorStaffId(connection, actorUserId);
+            if (authorizedStaffId == null)
+                return false;
+            staffId[0] = authorizedStaffId;
+
+            BigDecimal previousAmount;
+            try (PreparedStatement lock = connection.prepareStatement(
+                    "SELECT amount FROM fines WHERE id = ? AND status = 'UNPAID' FOR UPDATE")) {
+                lock.setInt(1, fineId);
+                try (ResultSet resultSet = lock.executeQuery()) {
+                    if (!resultSet.next())
+                        return false;
+                    previousAmount = resultSet.getBigDecimal("amount");
+                }
+            }
+            if (previousAmount.compareTo(newAmount) == 0)
+                return false;
+
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE fines SET amount = ? WHERE id = ? AND status = 'UNPAID'")) {
+                update.setBigDecimal(1, newAmount);
+                update.setInt(2, fineId);
+                if (update.executeUpdate() != 1)
                     return false;
-                }
-                try (ResultSet keys = statement.getGeneratedKeys()) {
-                    if (!keys.next()) {
-                        throw new SQLException("The database did not return the generated fine id.");
-                    }
-                    generatedId[0] = keys.getInt(1);
-                }
-                return true;
+            }
+            String auditSql = "INSERT INTO fine_adjustments "
+                    + "(fine_id, previous_amount, new_amount, adjusted_by_staff_id, reason) VALUES (?, ?, ?, ?, ?)";
+            try (PreparedStatement audit = connection.prepareStatement(auditSql)) {
+                audit.setInt(1, fineId);
+                audit.setBigDecimal(2, previousAmount);
+                audit.setBigDecimal(3, newAmount);
+                audit.setInt(4, staffId[0]);
+                audit.setString(5, reason.trim());
+                return audit.executeUpdate() == 1;
             }
         });
+    }
 
-        if (created) {
-            entity.setId(generatedId[0]);
-            if (issuedAt == null) {
-                entity.setIssuedAt(LocalDateTime.now());
+    public List<FineAdjustment> findAdjustmentsByFineId(int fineId) {
+        requireId(fineId, "fine");
+        String sql = "SELECT id, fine_id, previous_amount, new_amount, adjusted_by_staff_id, adjusted_at, reason "
+                + "FROM fine_adjustments WHERE fine_id = ? ORDER BY id";
+        List<FineAdjustment> adjustments = new ArrayList<>();
+        try (Connection connection = DatabaseConnection.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, fineId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next())
+                    adjustments.add(mapAdjustment(resultSet));
             }
+            return adjustments;
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Failed to list fine adjustment history.", exception);
         }
-        return created;
+    }
+
+    @Override
+    public boolean create(Fine entity) {
+        throw new UnsupportedOperationException("Fines are created by overdue-loan calculation.");
     }
 
     @Override
     public boolean update(Fine entity) {
-        requireFine(entity, true);
-        String sql = "UPDATE fines SET loan_id = ?, days_overdue = ?, amount = ?, issued_at = ?, "
-                + "paid_at = ?, status = ?, paid_by_staff_id = ?, fine_rate = ? WHERE id = ?";
-
-        return DatabaseHelper.inTransaction(connection -> {
-            try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                bindFine(statement, entity, entity.getIssuedAt());
-                statement.setInt(9, entity.getId());
-                return statement.executeUpdate() == 1;
-            }
-        });
+        throw new UnsupportedOperationException("Use an audited fine adjustment or payment operation.");
     }
 
-    /** Marks an unpaid fine as paid and records the staff member who received payment. */
-    public boolean markPaid(int fineId, int staffId) {
+    /**
+     * Marks an unpaid fine paid with an approved method and records its active
+     * staff/admin processor.
+     */
+    public boolean markPaid(int actorUserId, int fineId, PaymentMethod paymentMethod, LocalDateTime paidAt) {
+        requireId(actorUserId, "acting user");
         requireId(fineId, "fine");
-        requireId(staffId, "staff");
-        String sql = "UPDATE fines SET status = 'PAID', paid_at = CURRENT_TIMESTAMP, paid_by_staff_id = ? "
-                + "WHERE id = ? AND status = 'UNPAID'";
+        if (paymentMethod == null)
+            throw new IllegalArgumentException("Payment method is required.");
+        requireTimestamp(paidAt);
 
         return DatabaseHelper.inTransaction(connection -> {
+            Integer staffId = lockActiveActorStaffId(connection, actorUserId);
+            if (staffId == null)
+                return false;
+            String sql = "UPDATE fines SET status = 'PAID', paid_at = ?, paid_by_staff_id = ?, payment_method = ? "
+                    + "WHERE id = ? AND status = 'UNPAID'";
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                statement.setInt(1, staffId);
-                statement.setInt(2, fineId);
+                statement.setTimestamp(1, Timestamp.valueOf(paidAt));
+                statement.setInt(2, staffId);
+                statement.setString(3, paymentMethod.name());
+                statement.setInt(4, fineId);
                 return statement.executeUpdate() == 1;
             }
         });
@@ -144,14 +245,7 @@ public class FineDao implements CrudService<Fine> {
     @Override
     public boolean delete(int id) {
         requireId(id, "fine");
-        String sql = "DELETE FROM fines WHERE id = ?";
-
-        return DatabaseHelper.inTransaction(connection -> {
-            try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                statement.setInt(1, id);
-                return statement.executeUpdate() == 1;
-            }
-        });
+        throw new UnsupportedOperationException("Fines and their financial audit records cannot be deleted.");
     }
 
     private Fine mapFine(ResultSet resultSet) throws SQLException {
@@ -171,6 +265,8 @@ public class FineDao implements CrudService<Fine> {
             fine.setPaidByStaff(staff);
         }
         fine.setFineRate(resultSet.getBigDecimal("fine_rate"));
+        String paymentMethod = resultSet.getString("payment_method");
+        fine.setPaymentMethod(paymentMethod == null ? null : PaymentMethod.valueOf(paymentMethod));
 
         Loan loan = new Loan();
         loan.setId(fine.getLoanId());
@@ -178,63 +274,123 @@ public class FineDao implements CrudService<Fine> {
         return fine;
     }
 
-    private void bindFine(PreparedStatement statement, Fine fine, LocalDateTime issuedAt) throws SQLException {
-        statement.setInt(1, fine.getLoanId());
-        statement.setInt(2, fine.getDaysOverdue());
-        statement.setBigDecimal(3, fine.getAmount());
-        setTimestamp(statement, 4, issuedAt);
-        setTimestamp(statement, 5, fine.getPaidAt());
-        statement.setString(6, fine.getStatus().name());
-        if (fine.getPaidByStaffId() == null) {
-            statement.setNull(7, Types.INTEGER);
-        } else {
-            statement.setInt(7, fine.getPaidByStaffId());
-        }
-        statement.setBigDecimal(8, fine.getFineRate());
-    }
-
-    private void requireFine(Fine fine, boolean requireId) {
-        if (fine == null) {
-            throw new IllegalArgumentException("Fine must not be null.");
-        }
-        if (requireId) {
-            requireId(fine.getId(), "fine");
-        }
-        requireId(fine.getLoanId(), "loan");
-        if (fine.getDaysOverdue() < 0) {
-            throw new IllegalArgumentException("Days overdue must not be negative.");
-        }
-        if (fine.getAmount() == null || fine.getAmount().signum() < 0) {
-            throw new IllegalArgumentException("Fine amount must not be null or negative.");
-        }
-        if (fine.getFineRate() == null || fine.getFineRate().signum() < 0) {
-            throw new IllegalArgumentException("Fine rate must not be null or negative.");
-        }
-        if (fine.getStatus() == null) {
-            throw new IllegalArgumentException("Fine status must not be null.");
-        }
-        if (fine.getStatus() == FineStatus.PAID && fine.getPaidAt() == null) {
-            throw new IllegalArgumentException("A paid fine must have a payment timestamp.");
-        }
-        if (fine.getStatus() == FineStatus.UNPAID
-                && (fine.getPaidAt() != null || fine.getPaidByStaffId() != null)) {
-            throw new IllegalArgumentException("An unpaid fine cannot have payment details.");
-        }
-        if (fine.getPaidByStaffId() != null) {
-            requireId(fine.getPaidByStaffId(), "staff");
-        }
-    }
-
     private LocalDateTime toLocalDateTime(Timestamp timestamp) {
         return timestamp == null ? null : timestamp.toLocalDateTime();
     }
 
-    private void setTimestamp(PreparedStatement statement, int index, LocalDateTime value) throws SQLException {
-        if (value == null) {
-            statement.setNull(index, Types.TIMESTAMP);
-        } else {
-            statement.setTimestamp(index, Timestamp.valueOf(value));
+    private FineAdjustment mapAdjustment(ResultSet resultSet) throws SQLException {
+        FineAdjustment adjustment = new FineAdjustment();
+        adjustment.setId(resultSet.getInt("id"));
+        adjustment.setFineId(resultSet.getInt("fine_id"));
+        adjustment.setPreviousAmount(resultSet.getBigDecimal("previous_amount"));
+        adjustment.setNewAmount(resultSet.getBigDecimal("new_amount"));
+        adjustment.setAdjustedByStaffId(resultSet.getInt("adjusted_by_staff_id"));
+        adjustment.setAdjustedAt(toLocalDateTime(resultSet.getTimestamp("adjusted_at")));
+        adjustment.setReason(resultSet.getString("reason"));
+        return adjustment;
+    }
+
+    static void calculateForLoan(Connection connection, int loanId, LocalDateTime calculatedAt)
+            throws SQLException {
+        LocalDateTime dueAt;
+        LocalDateTime returnedAt;
+        BigDecimal rate;
+        String loanSql = "SELECT due_at, returned_at, fine_rate_per_day FROM loans WHERE id = ? FOR UPDATE";
+        try (PreparedStatement statement = connection.prepareStatement(loanSql)) {
+            statement.setInt(1, loanId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                if (!resultSet.next())
+                    return;
+                dueAt = toDateTime(resultSet.getTimestamp("due_at"));
+                returnedAt = toDateTime(resultSet.getTimestamp("returned_at"));
+                rate = resultSet.getBigDecimal("fine_rate_per_day");
+            }
         }
+
+        LocalDateTime cutoff = returnedAt == null ? calculatedAt : returnedAt;
+        long days = ChronoUnit.DAYS.between(dueAt.toLocalDate(), cutoff.toLocalDate());
+        if (days <= 0)
+            return;
+        int daysOverdue = Math.toIntExact(days);
+        BigDecimal amount = rate.multiply(BigDecimal.valueOf(days)).setScale(2, RoundingMode.HALF_UP);
+
+        Integer fineId = null;
+        FineStatus status = null;
+        String fineSql = "SELECT id, status FROM fines WHERE loan_id = ? FOR UPDATE";
+        try (PreparedStatement statement = connection.prepareStatement(fineSql)) {
+            statement.setInt(1, loanId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                if (resultSet.next()) {
+                    fineId = resultSet.getInt("id");
+                    status = FineStatus.valueOf(resultSet.getString("status"));
+                }
+            }
+        }
+        if (status == FineStatus.PAID)
+            return;
+        if (fineId == null && amount.signum() == 0)
+            return;
+
+        if (fineId == null) {
+            String insertSql = "INSERT INTO fines (loan_id, days_overdue, amount, fine_rate, status) "
+                    + "VALUES (?, ?, ?, ?, 'UNPAID')";
+            try (PreparedStatement statement = connection.prepareStatement(insertSql)) {
+                statement.setInt(1, loanId);
+                statement.setInt(2, daysOverdue);
+                statement.setBigDecimal(3, amount);
+                statement.setBigDecimal(4, rate);
+                statement.executeUpdate();
+            }
+        } else {
+            try (PreparedStatement adjustment = connection.prepareStatement(
+                    "SELECT 1 FROM fine_adjustments WHERE fine_id = ? LIMIT 1")) {
+                adjustment.setInt(1, fineId);
+                try (ResultSet resultSet = adjustment.executeQuery()) {
+                    if (resultSet.next())
+                        return;
+                }
+            }
+            String updateSql = "UPDATE fines SET days_overdue = ?, amount = ? "
+                    + "WHERE id = ? AND status = 'UNPAID'";
+            try (PreparedStatement statement = connection.prepareStatement(updateSql)) {
+                statement.setInt(1, daysOverdue);
+                statement.setBigDecimal(2, amount);
+                statement.setInt(3, fineId);
+                statement.executeUpdate();
+            }
+        }
+    }
+
+    private Integer lockActiveActorStaffId(Connection connection, int actorUserId) throws SQLException {
+        String sql = "SELECT s.id FROM users u JOIN staff s ON s.user_id = u.id "
+                + "WHERE u.id = ? AND u.is_active = TRUE AND u.role IN ('STAFF', 'ADMIN') FOR UPDATE OF u, s";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, actorUserId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next() ? resultSet.getInt("id") : null;
+            }
+        }
+    }
+
+    private static LocalDateTime toDateTime(Timestamp timestamp) {
+        return timestamp == null ? null : timestamp.toLocalDateTime();
+    }
+
+    private void requireAmount(BigDecimal amount, String label) {
+        if (amount == null || amount.signum() < 0) {
+            throw new IllegalArgumentException(label + " must be nonnegative.");
+        }
+    }
+
+    private void requireText(String value, String label) {
+        if (value == null || value.isBlank() || value.trim().length() > 2000) {
+            throw new IllegalArgumentException(label + " is required and must be at most 2000 characters.");
+        }
+    }
+
+    private void requireTimestamp(LocalDateTime value) {
+        if (value == null)
+            throw new IllegalArgumentException("A local timestamp is required.");
     }
 
     private void requireId(int id, String description) {
