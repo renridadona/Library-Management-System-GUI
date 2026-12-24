@@ -2,13 +2,14 @@ package library.models.loans;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-
 import library.models.users.Staff;
 
 public class Fine {
     private int id;
     private int loanId;
     private Loan loan;
+    private int daysOverdue;
+    private BigDecimal amount;
     private LocalDateTime issuedAt;
     private LocalDateTime paidAt;
     private FineStatus status = FineStatus.UNPAID;
@@ -33,6 +34,18 @@ public class Fine {
     }
     public void setLoan(Loan loan) {
         this.loan = loan;
+    }
+    public int getDaysOverdue() {
+        return daysOverdue;
+    }
+    public void setDaysOverdue(int daysOverdue) {
+        this.daysOverdue = daysOverdue;
+    }
+    public BigDecimal getAmount() {
+        return amount;
+    }
+    public void setAmount(BigDecimal amount) {
+        this.amount = amount;
     }
     public LocalDateTime getIssuedAt() {
         return issuedAt;
