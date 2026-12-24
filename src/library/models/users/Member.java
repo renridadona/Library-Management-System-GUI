@@ -11,7 +11,6 @@ public class Member {
     private User user;
     private String membershipNumber;
     private LocalDateTime joinedAt;
-    private Role role = Role.MEMBER;
     private MemberStatus status = MemberStatus.ACTIVE;
     private int maxActiveLoans = 3;
     private List<Loan> loans;
@@ -63,11 +62,5 @@ public class Member {
     }
     public void setUserId(int userId) {
         this.userId = userId;
-    }
-    public Role getRole() {
-        return role;
-    }
-    public void setRole(Role role) {
-        this.role = role;
     }
 }

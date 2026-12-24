@@ -9,7 +9,6 @@ public class Staff {
     private User user;
     private LocalDateTime hiredAt;
     private String position;
-    private Role role = Role.STAFF;
     private int maxActiveLoans = 5;
     private BigDecimal salary;
 
@@ -42,12 +41,6 @@ public class Staff {
     }
     public void setPosition(String position) {
         this.position = position;
-    }
-    public Role getRole() {
-        return role;
-    }
-    public void setRole(Role role) {
-        this.role = role;
     }
     public BigDecimal getSalary() {
         return salary;

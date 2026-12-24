@@ -4,11 +4,12 @@ public class User {
     private int id;
     private String firstName;
     private String lastName;
+    private Role role = Role.MEMBER;
     private String email;
     private Gender gender;
     private String phone;
     private String passwordHash;
-    private boolean isActive;
+    private boolean isActive = true;
 
     public int getId() {
         return id;
@@ -57,5 +58,11 @@ public class User {
     }
     public void setActive(boolean isActive) {
         this.isActive = isActive;
+    }
+    public Role getRole() {
+        return role;
+    }
+    public void setRole(Role role) {
+        this.role = role;
     }
 }
