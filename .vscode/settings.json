@@ -1,7 +1,8 @@
 {
-    "java.project.sourcePaths": ["src"],
+    "java.project.sourcePaths": ["src", "test"],
     "java.project.outputPath": "bin",
     "java.project.referencedLibraries": [
-        "lib/**/*.jar"
+        "lib/bcprov-jdk18on-1.87.jar",
+        "lib/postgresql-42.7.15.jar"
     ]
 }

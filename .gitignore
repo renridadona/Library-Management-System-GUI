@@ -7,3 +7,6 @@ src/library/utils/DatabaseConnection.java
 
 # Ignore any .Class files
 *.class
+
+# Ignore test class
+test/*

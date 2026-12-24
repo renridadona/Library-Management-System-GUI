@@ -48,7 +48,7 @@ The exact menu prompts and available choices are implemented in `src/library/ui/
 
 - Java (the source uses modern Java language features, including switch expressions and pattern matching for `instanceof`; use a recent JDK such as JDK 17 or later).
 - Terminal, VS Code, or another Java IDE.
-- No external third-party library is required by the inspected Java source.
+- PostgreSQL JDBC 42.7.15 and Bouncy Castle `bcprov-jdk18on` 1.87 JARs are stored in `lib/`; include `lib/*` on Java compile and runtime classpaths. Bouncy Castle provides the service layer's Argon2id password hashing.
 
 Check the installed JDK:
 

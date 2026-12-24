@@ -172,6 +172,94 @@ public class MemberDao implements CrudService<Member> {
         });
     }
 
+    /** Creates a MEMBER user and profile atomically; the actor must be active staff or admin. */
+    public boolean createByStaff(int actorUserId, User user, String membershipNumber,
+                                 MemberStatus status, int maxActiveLoans) {
+        requireId(actorUserId, "acting user");
+        if (user == null) {
+            throw new IllegalArgumentException("User must not be null.");
+        }
+        requireText(user.getFirstName(), "First name");
+        requireText(user.getLastName(), "Last name");
+        requireText(user.getEmail(), "Email");
+        requireText(user.getPasswordHash(), "Password hash");
+        requireText(membershipNumber, "Membership number");
+        if (status == null) {
+            throw new IllegalArgumentException("Member status must not be null.");
+        }
+        if (maxActiveLoans < 0) {
+            throw new IllegalArgumentException("Maximum active loans must not be negative.");
+        }
+
+        String insertUser = "INSERT INTO users (first_name, last_name, role, email, gender, phone, password_hash, is_active) "
+                + "VALUES (?, ?, 'MEMBER', ?, ?, ?, ?, TRUE)";
+        String insertMember = "INSERT INTO members (user_id, membership_number, status, max_active_loans) "
+                + "VALUES (?, ?, ?, ?)";
+        int[] ids = {-1, -1};
+
+        boolean created = DatabaseHelper.inTransaction(connection -> {
+            if (!hasActiveStaffOrAdminActor(connection, actorUserId)) {
+                return false;
+            }
+
+            try (PreparedStatement statement = connection.prepareStatement(insertUser, Statement.RETURN_GENERATED_KEYS)) {
+                statement.setString(1, user.getFirstName().trim());
+                statement.setString(2, user.getLastName().trim());
+                statement.setString(3, user.getEmail().trim().toLowerCase(java.util.Locale.ROOT));
+                if (user.getGender() == null) statement.setNull(4, Types.VARCHAR);
+                else statement.setString(4, user.getGender().name());
+                if (user.getPhone() == null || user.getPhone().isBlank()) statement.setNull(5, Types.VARCHAR);
+                else statement.setString(5, user.getPhone().trim());
+                statement.setString(6, user.getPasswordHash());
+
+                if (statement.executeUpdate() != 1) return false;
+                try (ResultSet keys = statement.getGeneratedKeys()) {
+                    if (!keys.next()) throw new SQLException("The database did not return the generated user id.");
+                    ids[0] = keys.getInt(1);
+                }
+            }
+
+            try (PreparedStatement statement = connection.prepareStatement(insertMember, Statement.RETURN_GENERATED_KEYS)) {
+                statement.setInt(1, ids[0]);
+                statement.setString(2, membershipNumber.trim());
+                statement.setString(3, status.name());
+                statement.setInt(4, maxActiveLoans);
+                if (statement.executeUpdate() != 1) return false;
+                try (ResultSet keys = statement.getGeneratedKeys()) {
+                    if (!keys.next()) throw new SQLException("The database did not return the generated member id.");
+                    ids[1] = keys.getInt(1);
+                }
+            }
+            return true;
+        });
+
+        if (created) {
+            user.setId(ids[0]);
+            user.setRole(Role.MEMBER);
+            user.setActive(true);
+        }
+        return created;
+    }
+
+    /** Updates membership status and loan limit; the actor must be active staff or admin. */
+    public boolean updateByStaff(int actorUserId, int memberId, MemberStatus status, int maxActiveLoans) {
+        requireId(actorUserId, "acting user");
+        requireId(memberId, "member");
+        if (status == null) throw new IllegalArgumentException("Member status must not be null.");
+        if (maxActiveLoans < 0) throw new IllegalArgumentException("Maximum active loans must not be negative.");
+
+        String sql = "UPDATE members SET status = ?, max_active_loans = ? WHERE id = ?";
+        return DatabaseHelper.inTransaction(connection -> {
+            if (!hasActiveStaffOrAdminActor(connection, actorUserId)) return false;
+            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                statement.setString(1, status.name());
+                statement.setInt(2, maxActiveLoans);
+                statement.setInt(3, memberId);
+                return statement.executeUpdate() == 1;
+            }
+        });
+    }
+
     private Member mapMember(ResultSet resultSet) throws SQLException {
         Member member = new Member();
         member.setId(resultSet.getInt("id"));
@@ -202,6 +290,17 @@ public class MemberDao implements CrudService<Member> {
             statement.setInt(1, userId);
             try (ResultSet resultSet = statement.executeQuery()) {
                 return resultSet.next() && Role.MEMBER.name().equals(resultSet.getString("role"));
+            }
+        }
+    }
+
+    private boolean hasActiveStaffOrAdminActor(Connection connection, int actorUserId) throws SQLException {
+        String sql = "SELECT EXISTS (SELECT 1 FROM users u JOIN staff s ON s.user_id = u.id "
+                + "WHERE u.id = ? AND u.is_active = TRUE AND u.role IN ('STAFF', 'ADMIN'))";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, actorUserId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next() && resultSet.getBoolean(1);
             }
         }
     }

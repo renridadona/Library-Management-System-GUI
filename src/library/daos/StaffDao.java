@@ -10,7 +10,6 @@ import java.sql.Types;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-
 import library.interfaces.CrudService;
 import library.models.users.Gender;
 import library.models.users.Role;
@@ -181,6 +180,232 @@ public class StaffDao implements CrudService<Staff> {
         });
     }
 
+    /** Creates a STAFF user and profile atomically; the actor must be an active admin. */
+    public boolean createStaffByAdmin(int actorUserId, User user, Staff staff) {
+        requireId(actorUserId, "acting user");
+        if (user == null) throw new IllegalArgumentException("User must not be null.");
+        if (staff == null) throw new IllegalArgumentException("Staff profile must not be null.");
+        requireText(user.getFirstName(), "First name");
+        requireText(user.getLastName(), "Last name");
+        requireText(user.getEmail(), "Email");
+        requireText(user.getPasswordHash(), "Password hash");
+        if (staff.getMaxActiveLoans() < 0) throw new IllegalArgumentException("Maximum active loans must not be negative.");
+        if (staff.getSalary() != null && staff.getSalary().signum() < 0) {
+            throw new IllegalArgumentException("Salary must not be negative.");
+        }
+
+        String insertUser = "INSERT INTO users (first_name, last_name, role, email, gender, phone, password_hash, is_active) "
+                + "VALUES (?, ?, 'STAFF', ?, ?, ?, ?, TRUE)";
+        String insertStaff = "INSERT INTO staff (user_id, hired_at, position, max_active_loans, salary) "
+                + "VALUES (?, COALESCE(?, CURRENT_TIMESTAMP), ?, ?, ?)";
+        int[] ids = {-1, -1};
+
+        boolean created = DatabaseHelper.inTransaction(connection -> {
+            if (!hasActiveAdminActor(connection, actorUserId)) return false;
+
+            try (PreparedStatement statement = connection.prepareStatement(insertUser, Statement.RETURN_GENERATED_KEYS)) {
+                statement.setString(1, user.getFirstName().trim());
+                statement.setString(2, user.getLastName().trim());
+                statement.setString(3, user.getEmail().trim().toLowerCase(java.util.Locale.ROOT));
+                if (user.getGender() == null) statement.setNull(4, Types.VARCHAR);
+                else statement.setString(4, user.getGender().name());
+                if (user.getPhone() == null || user.getPhone().isBlank()) statement.setNull(5, Types.VARCHAR);
+                else statement.setString(5, user.getPhone().trim());
+                statement.setString(6, user.getPasswordHash());
+                if (statement.executeUpdate() != 1) return false;
+                try (ResultSet keys = statement.getGeneratedKeys()) {
+                    if (!keys.next()) throw new SQLException("The database did not return the generated user id.");
+                    ids[0] = keys.getInt(1);
+                }
+            }
+
+            try (PreparedStatement statement = connection.prepareStatement(insertStaff, Statement.RETURN_GENERATED_KEYS)) {
+                statement.setInt(1, ids[0]);
+                if (staff.getHiredAt() == null) statement.setNull(2, Types.TIMESTAMP);
+                else statement.setTimestamp(2, Timestamp.valueOf(staff.getHiredAt()));
+                if (staff.getPosition() == null || staff.getPosition().isBlank()) statement.setNull(3, Types.VARCHAR);
+                else statement.setString(3, staff.getPosition().trim());
+                statement.setInt(4, staff.getMaxActiveLoans());
+                if (staff.getSalary() == null) statement.setNull(5, Types.NUMERIC);
+                else statement.setBigDecimal(5, staff.getSalary());
+                if (statement.executeUpdate() != 1) return false;
+                try (ResultSet keys = statement.getGeneratedKeys()) {
+                    if (!keys.next()) throw new SQLException("The database did not return the generated staff id.");
+                    ids[1] = keys.getInt(1);
+                }
+            }
+            return true;
+        });
+
+        if (created) {
+            user.setId(ids[0]);
+            user.setRole(Role.STAFF);
+            user.setActive(true);
+            staff.setId(ids[1]);
+            staff.setUserId(ids[0]);
+            staff.setUser(user);
+        }
+        return created;
+    }
+
+    /** Creates a STAFF account and profile, then promotes it to ADMIN in the same transaction. */
+    public boolean createAdminByAdmin(int actorUserId, User user, Staff staff) {
+        requireId(actorUserId, "acting user");
+        if (user == null) throw new IllegalArgumentException("User must not be null.");
+        if (staff == null) throw new IllegalArgumentException("Staff profile must not be null.");
+        requireText(user.getFirstName(), "First name");
+        requireText(user.getLastName(), "Last name");
+        requireText(user.getEmail(), "Email");
+        requireText(user.getPasswordHash(), "Password hash");
+        if (staff.getMaxActiveLoans() < 0) throw new IllegalArgumentException("Maximum active loans must not be negative.");
+        if (staff.getSalary() != null && staff.getSalary().signum() < 0) {
+            throw new IllegalArgumentException("Salary must not be negative.");
+        }
+
+        String insertUser = "INSERT INTO users (first_name, last_name, role, email, gender, phone, password_hash, is_active) "
+                + "VALUES (?, ?, 'STAFF', ?, ?, ?, ?, TRUE)";
+        String insertStaff = "INSERT INTO staff (user_id, hired_at, position, max_active_loans, salary) "
+                + "VALUES (?, COALESCE(?, CURRENT_TIMESTAMP), ?, ?, ?)";
+        String promote = "UPDATE users SET role = 'ADMIN' WHERE id = ? AND role = 'STAFF'";
+        int[] ids = {-1, -1};
+
+        boolean created = DatabaseHelper.inTransaction(connection -> {
+            if (!hasActiveAdminActor(connection, actorUserId)) return false;
+
+            try (PreparedStatement statement = connection.prepareStatement(insertUser, Statement.RETURN_GENERATED_KEYS)) {
+                statement.setString(1, user.getFirstName().trim());
+                statement.setString(2, user.getLastName().trim());
+                statement.setString(3, user.getEmail().trim().toLowerCase(java.util.Locale.ROOT));
+                if (user.getGender() == null) statement.setNull(4, Types.VARCHAR);
+                else statement.setString(4, user.getGender().name());
+                if (user.getPhone() == null || user.getPhone().isBlank()) statement.setNull(5, Types.VARCHAR);
+                else statement.setString(5, user.getPhone().trim());
+                statement.setString(6, user.getPasswordHash());
+                if (statement.executeUpdate() != 1) return false;
+                try (ResultSet keys = statement.getGeneratedKeys()) {
+                    if (!keys.next()) throw new SQLException("The database did not return the generated user id.");
+                    ids[0] = keys.getInt(1);
+                }
+            }
+
+            try (PreparedStatement statement = connection.prepareStatement(insertStaff, Statement.RETURN_GENERATED_KEYS)) {
+                statement.setInt(1, ids[0]);
+                if (staff.getHiredAt() == null) statement.setNull(2, Types.TIMESTAMP);
+                else statement.setTimestamp(2, Timestamp.valueOf(staff.getHiredAt()));
+                if (staff.getPosition() == null || staff.getPosition().isBlank()) statement.setNull(3, Types.VARCHAR);
+                else statement.setString(3, staff.getPosition().trim());
+                statement.setInt(4, staff.getMaxActiveLoans());
+                if (staff.getSalary() == null) statement.setNull(5, Types.NUMERIC);
+                else statement.setBigDecimal(5, staff.getSalary());
+                if (statement.executeUpdate() != 1) return false;
+                try (ResultSet keys = statement.getGeneratedKeys()) {
+                    if (!keys.next()) throw new SQLException("The database did not return the generated staff id.");
+                    ids[1] = keys.getInt(1);
+                }
+            }
+
+            try (PreparedStatement statement = connection.prepareStatement(promote)) {
+                statement.setInt(1, ids[0]);
+                if (statement.executeUpdate() != 1) return false;
+            }
+            return true;
+        });
+
+        if (created) {
+            user.setId(ids[0]);
+            user.setRole(Role.ADMIN);
+            user.setActive(true);
+            staff.setId(ids[1]);
+            staff.setUserId(ids[0]);
+            staff.setUser(user);
+        }
+        return created;
+    }
+
+    /** Updates a staff profile fields; the actor must be an active admin. */
+    public boolean updateByAdmin(int actorUserId, Staff staff) {
+        requireId(actorUserId, "acting user");
+        if (staff == null) throw new IllegalArgumentException("Staff profile must not be null.");
+        requireId(staff.getId(), "staff");
+        requireId(staff.getUserId(), "user");
+        if (staff.getMaxActiveLoans() < 0) throw new IllegalArgumentException("Maximum active loans must not be negative.");
+        if (staff.getSalary() != null && staff.getSalary().signum() < 0) {
+            throw new IllegalArgumentException("Salary must not be negative.");
+        }
+
+        String sql = "UPDATE staff SET position = ?, max_active_loans = ?, salary = ? WHERE id = ? AND user_id = ?";
+        return DatabaseHelper.inTransaction(connection -> {
+            if (!hasActiveAdminActor(connection, actorUserId)) return false;
+            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                if (staff.getPosition() == null || staff.getPosition().isBlank()) statement.setNull(1, Types.VARCHAR);
+                else statement.setString(1, staff.getPosition().trim());
+                statement.setInt(2, staff.getMaxActiveLoans());
+                if (staff.getSalary() == null) statement.setNull(3, Types.NUMERIC);
+                else statement.setBigDecimal(3, staff.getSalary());
+                statement.setInt(4, staff.getId());
+                statement.setInt(5, staff.getUserId());
+                return statement.executeUpdate() == 1;
+            }
+        });
+    }
+
+    /** Promotes an existing active STAFF account with a staff profile to ADMIN. */
+    public boolean promoteToAdminByAdmin(int actorUserId, int staffUserId) {
+        requireId(actorUserId, "acting user");
+        requireId(staffUserId, "staff user");
+        String sql = "UPDATE users u SET role = 'ADMIN' "
+                + "WHERE u.id = ? AND u.role = 'STAFF' AND u.is_active = TRUE "
+                + "AND EXISTS (SELECT 1 FROM staff s WHERE s.user_id = u.id)";
+        return DatabaseHelper.inTransaction(connection -> {
+            if (!hasActiveAdminActor(connection, actorUserId)) return false;
+            try (PreparedStatement lock = connection.prepareStatement("SELECT id FROM users WHERE id IN (?, ?) ORDER BY id FOR UPDATE")) {
+                lock.setInt(1, actorUserId);
+                lock.setInt(2, staffUserId);
+                try (ResultSet resultSet = lock.executeQuery()) {
+                    int found = 0;
+                    while (resultSet.next()) found++;
+                    if (found != 2) return false;
+                }
+            }
+            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                statement.setInt(1, staffUserId);
+                return statement.executeUpdate() == 1;
+            }
+        });
+    }
+
+    /** Demotes an active ADMIN to STAFF unless it is the last active administrator. */
+    public boolean demoteAdminByAdmin(int actorUserId, int adminUserId) {
+        requireId(actorUserId, "acting user");
+        requireId(adminUserId, "admin user");
+        String countSql = "SELECT COUNT(*) FROM users WHERE role = 'ADMIN' AND is_active = TRUE";
+        String demoteSql = "UPDATE users u SET role = 'STAFF' "
+                + "WHERE u.id = ? AND u.role = 'ADMIN' AND u.is_active = TRUE "
+                + "AND EXISTS (SELECT 1 FROM staff s WHERE s.user_id = u.id)";
+        return DatabaseHelper.inTransaction(connection -> {
+            if (!hasActiveAdminActor(connection, actorUserId)) return false;
+            try (PreparedStatement lock = connection.prepareStatement("SELECT id FROM users WHERE id IN (?, ?) ORDER BY id FOR UPDATE")) {
+                lock.setInt(1, actorUserId);
+                lock.setInt(2, adminUserId);
+                try (ResultSet resultSet = lock.executeQuery()) {
+                    int found = 0;
+                    while (resultSet.next()) found++;
+                    if (found != 2) return false;
+                }
+            }
+            try (PreparedStatement statement = connection.prepareStatement(countSql);
+                 ResultSet resultSet = statement.executeQuery()) {
+                if (!resultSet.next()) return false;
+                int activeAdmins = resultSet.getInt(1);
+                if (activeAdmins <= 1) return false;
+            }
+            try (PreparedStatement statement = connection.prepareStatement(demoteSql)) {
+                statement.setInt(1, adminUserId);
+                return statement.executeUpdate() == 1;
+            }
+        });
+    }
+
     private Staff mapStaff(ResultSet resultSet) throws SQLException {
         Staff staff = new Staff();
         staff.setId(resultSet.getInt("id"));
@@ -273,6 +498,23 @@ public class StaffDao implements CrudService<Staff> {
     private void requireId(int id, String description) {
         if (id <= 0) {
             throw new IllegalArgumentException("A positive " + description + " id is required.");
+        }
+    }
+
+    private boolean hasActiveAdminActor(Connection connection, int actorUserId) throws SQLException {
+        String sql = "SELECT EXISTS (SELECT 1 FROM users u JOIN staff s ON s.user_id = u.id "
+                + "WHERE u.id = ? AND u.is_active = TRUE AND u.role = 'ADMIN')";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, actorUserId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next() && resultSet.getBoolean(1);
+            }
+        }
+    }
+
+    private void requireText(String value, String fieldName) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(fieldName + " must not be blank.");
         }
     }
 }

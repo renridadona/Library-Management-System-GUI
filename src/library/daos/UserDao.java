@@ -44,17 +44,40 @@ public class UserDao implements CrudService<User> {
      */
     public User findByEmailForAuthentication(String email) {
         requireText(email, "Email");
-        String sql = "SELECT " + SELECT_AUTH_COLUMNS + " FROM users WHERE email = ?";
+        String sql = "SELECT " + SELECT_AUTH_COLUMNS + " FROM users WHERE LOWER(BTRIM(email)) = ?";
 
         try (Connection connection = DatabaseConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, email);
 
             try (ResultSet resultSet = statement.executeQuery()) {
-                return resultSet.next() ? mapUser(resultSet, true) : null;
+                if (!resultSet.next()) {
+                    return null;
+                }
+                User user = mapUser(resultSet, true);
+                if (resultSet.next()) {
+                    throw new IllegalStateException("Multiple accounts use the same normalized email address.");
+                }
+                return user;
             }
         } catch (SQLException exception) {
             throw new IllegalStateException("Failed to find user by email.", exception);
+        }
+    }
+
+    /** Finds a user by id with its password hash for own-password verification. */
+    public User findByIdForAuthentication(int id) {
+        requireId(id);
+        String sql = "SELECT " + SELECT_AUTH_COLUMNS + " FROM users WHERE id = ?";
+
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, id);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next() ? mapUser(resultSet, true) : null;
+            }
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Failed to find user for password verification.", exception);
         }
     }
 
@@ -143,6 +166,83 @@ public class UserDao implements CrudService<User> {
                 return statement.executeUpdate() == 1;
             }
         });
+    }
+
+    /**
+     * Updates another account only when the acting user is an active admin
+     * with a staff profile. Both accounts are locked in id order so authorization
+     * cannot be invalidated between the check and update.
+     */
+    public boolean updateByAdmin(int adminUserId, User entity) {
+        requireId(adminUserId);
+        requireUser(entity, false);
+        requireId(entity.getId());
+        if (adminUserId == entity.getId()) {
+            return false;
+        }
+
+        String sql = "UPDATE users SET first_name = ?, last_name = ?, role = ?, email = ?, "
+                + "gender = ?, phone = ?, is_active = ? WHERE id = ?";
+        return DatabaseHelper.inTransaction(connection -> {
+            if (!lockActiveAdminAndTarget(connection, adminUserId, entity.getId())
+                    || !roleMatchesExistingProfiles(connection, entity.getId(), entity.getRole())) {
+                return false;
+            }
+            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                bindUser(statement, entity);
+                statement.setBoolean(7, entity.isActive());
+                statement.setInt(8, entity.getId());
+                return statement.executeUpdate() == 1;
+            }
+        });
+    }
+
+    /** Deactivates another account only for an active admin with a staff profile. */
+    public boolean deactivateByAdmin(int adminUserId, int targetUserId) {
+        requireId(adminUserId);
+        requireId(targetUserId);
+        if (adminUserId == targetUserId) {
+            return false;
+        }
+
+        String sql = "UPDATE users SET is_active = FALSE WHERE id = ? AND is_active = TRUE";
+        return DatabaseHelper.inTransaction(connection -> {
+            if (!lockActiveAdminAndTarget(connection, adminUserId, targetUserId)) {
+                return false;
+            }
+            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                statement.setInt(1, targetUserId);
+                return statement.executeUpdate() == 1;
+            }
+        });
+    }
+
+    private boolean lockActiveAdminAndTarget(Connection connection, int adminUserId, int targetUserId)
+            throws SQLException {
+        String lockSql = "SELECT id FROM users WHERE id IN (?, ?) ORDER BY id FOR UPDATE";
+        int lockedRows = 0;
+        try (PreparedStatement statement = connection.prepareStatement(lockSql)) {
+            statement.setInt(1, adminUserId);
+            statement.setInt(2, targetUserId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    lockedRows++;
+                }
+            }
+        }
+        if (lockedRows != 2) {
+            return false;
+        }
+
+        String authorizationSql = "SELECT EXISTS (SELECT 1 FROM users admin_user "
+                + "JOIN staff admin_staff ON admin_staff.user_id = admin_user.id "
+                + "WHERE admin_user.id = ? AND admin_user.role = 'ADMIN' AND admin_user.is_active = TRUE)";
+        try (PreparedStatement statement = connection.prepareStatement(authorizationSql)) {
+            statement.setInt(1, adminUserId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next() && resultSet.getBoolean(1);
+            }
+        }
     }
 
     private boolean roleMatchesExistingProfiles(Connection connection, int userId, Role targetRole)
