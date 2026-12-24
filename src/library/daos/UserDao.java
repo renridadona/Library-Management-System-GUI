@@ -78,6 +78,10 @@ public class UserDao implements CrudService<User> {
     @Override
     public boolean create(User entity) {
         requireUser(entity, true);
+        if (entity.getRole() == Role.ADMIN) {
+            throw new IllegalArgumentException(
+                    "Create the account as STAFF, add its staff profile, then promote it to ADMIN.");
+        }
         String sql = "INSERT INTO users (first_name, last_name, role, email, gender, phone, password_hash, is_active) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
         int[] generatedId = {-1};
@@ -129,6 +133,9 @@ public class UserDao implements CrudService<User> {
                 + "gender = ?, phone = ?, is_active = ? WHERE id = ?";
 
         return DatabaseHelper.inTransaction(connection -> {
+            if (!roleMatchesExistingProfiles(connection, entity.getId(), entity.getRole())) {
+                return false;
+            }
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
                 bindUser(statement, entity);
                 statement.setBoolean(7, entity.isActive());
@@ -138,22 +145,91 @@ public class UserDao implements CrudService<User> {
         });
     }
 
+    private boolean roleMatchesExistingProfiles(Connection connection, int userId, Role targetRole)
+            throws SQLException {
+        try (PreparedStatement lock = connection.prepareStatement("SELECT id FROM users WHERE id = ? FOR UPDATE")) {
+            lock.setInt(1, userId);
+            try (ResultSet resultSet = lock.executeQuery()) {
+                if (!resultSet.next()) {
+                    return false;
+                }
+            }
+        }
+
+        String sql = "SELECT EXISTS (SELECT 1 FROM members WHERE user_id = ?) AS has_member, "
+                + "EXISTS (SELECT 1 FROM staff WHERE user_id = ?) AS has_staff";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, userId);
+            statement.setInt(2, userId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                if (!resultSet.next()) {
+                    return false;
+                }
+                boolean hasMember = resultSet.getBoolean("has_member");
+                boolean hasStaff = resultSet.getBoolean("has_staff");
+                return switch (targetRole) {
+                    case MEMBER -> !hasStaff;
+                    case STAFF -> !hasMember;
+                    case ADMIN -> hasStaff && !hasMember;
+                };
+            }
+        }
+    }
+
     /**
-     * Replaces the stored password hash. Hashing and password-policy checks
-     * belong in the service layer; this method must not receive a raw password.
+     * Changes the caller's own password if the stored hash is still the one
+     * that the service verified against the current password. This compare-and-
+     * update prevents a concurrent password reset from being silently overwritten.
+     * Raw passwords must never be passed to this DAO method.
      */
-    public boolean changePassword(int userId, String newPasswordHash) {
+    public boolean changeOwnPassword(
+            int userId, String verifiedCurrentPasswordHash, String newPasswordHash) {
         requireId(userId);
-        requireText(newPasswordHash, "Password hash");
-        String sql = "UPDATE users SET password_hash = ? WHERE id = ?";
+        requirePasswordHash(verifiedCurrentPasswordHash, "Verified current password hash");
+        requirePasswordHash(newPasswordHash, "New password hash");
+        String sql = "UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?";
 
         return DatabaseHelper.inTransaction(connection -> {
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
                 statement.setString(1, newPasswordHash);
                 statement.setInt(2, userId);
+                statement.setString(3, verifiedCurrentPasswordHash);
                 return statement.executeUpdate() == 1;
             }
         });
+    }
+
+    /**
+     * Resets a member's password only when the acting account is an active
+     * administrator with a staff profile. Password hashing belongs in the
+     * service layer; both values must be encoded password hashes, not passwords.
+     */
+    public boolean resetMemberPassword(int adminUserId, int memberUserId, String newPasswordHash) {
+        requireId(adminUserId);
+        requireId(memberUserId);
+        requirePasswordHash(newPasswordHash, "New password hash");
+        String sql = "UPDATE users AS target SET password_hash = ? "
+                + "WHERE target.id = ? AND target.role = 'MEMBER' "
+                + "AND EXISTS (SELECT 1 FROM members m WHERE m.user_id = target.id) "
+                + "AND EXISTS (SELECT 1 FROM users admin_user "
+                + "JOIN staff admin_staff ON admin_staff.user_id = admin_user.id "
+                + "WHERE admin_user.id = ? AND admin_user.role = 'ADMIN' AND admin_user.is_active = TRUE)";
+
+        return DatabaseHelper.inTransaction(connection -> {
+            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                statement.setString(1, newPasswordHash);
+                statement.setInt(2, memberUserId);
+                statement.setInt(3, adminUserId);
+                return statement.executeUpdate() == 1;
+            }
+        });
+    }
+
+    private void requirePasswordHash(String value, String fieldName) {
+        requireText(value, fieldName);
+        if (value.length() > 255) {
+            throw new IllegalArgumentException(fieldName + " must not exceed 255 characters.");
+        }
     }
 
     private User mapUser(ResultSet resultSet, boolean includePasswordHash) throws SQLException {
