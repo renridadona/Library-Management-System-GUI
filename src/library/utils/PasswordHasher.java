@@ -3,6 +3,7 @@ package library.utils;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Base64;
+
 import org.bouncycastle.crypto.generators.Argon2BytesGenerator;
 import org.bouncycastle.crypto.params.Argon2Parameters;
 
@@ -19,7 +20,10 @@ public final class PasswordHasher {
     private static final Base64.Encoder ENCODER = Base64.getEncoder().withoutPadding();
     private static final Base64.Decoder DECODER = Base64.getDecoder();
 
-    /** Hashes a non-empty password. Callers remain responsible for clearing the char array. */
+    /**
+     * Hashes a non-empty password. Callers remain responsible for clearing the char
+     * array.
+     */
     public String hash(char[] password) {
         requirePassword(password);
         byte[] salt = new byte[SALT_LENGTH];
@@ -99,17 +103,20 @@ public final class PasswordHasher {
             }
             switch (parameter[0]) {
                 case "m" -> {
-                    if (sawMemory) throw new IllegalArgumentException("Duplicate Argon2id memory parameter.");
+                    if (sawMemory)
+                        throw new IllegalArgumentException("Duplicate Argon2id memory parameter.");
                     memoryKiB = Integer.parseInt(parameter[1]);
                     sawMemory = true;
                 }
                 case "t" -> {
-                    if (sawIterations) throw new IllegalArgumentException("Duplicate Argon2id iteration parameter.");
+                    if (sawIterations)
+                        throw new IllegalArgumentException("Duplicate Argon2id iteration parameter.");
                     iterations = Integer.parseInt(parameter[1]);
                     sawIterations = true;
                 }
                 case "p" -> {
-                    if (sawParallelism) throw new IllegalArgumentException("Duplicate Argon2id parallelism parameter.");
+                    if (sawParallelism)
+                        throw new IllegalArgumentException("Duplicate Argon2id parallelism parameter.");
                     parallelism = Integer.parseInt(parameter[1]);
                     sawParallelism = true;
                 }
@@ -145,5 +152,6 @@ public final class PasswordHasher {
         }
     }
 
-    private record ParsedHash(int memoryKiB, int iterations, int parallelism, byte[] salt, byte[] hash) {}
+    private record ParsedHash(int memoryKiB, int iterations, int parallelism, byte[] salt, byte[] hash) {
+    }
 }

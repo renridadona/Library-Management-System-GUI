@@ -1,5 +1,5 @@
 {
-    "java.project.sourcePaths": ["src", "test"],
+    "java.project.sourcePaths": ["src"],
     "java.project.outputPath": "bin",
     "java.project.referencedLibraries": [
         "lib/bcprov-jdk18on-1.87.jar",

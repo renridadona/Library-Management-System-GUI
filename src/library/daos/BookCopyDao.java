@@ -104,6 +104,44 @@ public class BookCopyDao implements CrudService<BookCopy> {
         });
     }
 
+    /** Updates barcode/status only when status is unchanged since read and no loan is active. */
+    public boolean updateIfNotOnLoan(BookCopy entity, CopyStatus expectedStatus) {
+        requireBookCopy(entity);
+        if (entity.getId() <= 0) {
+            throw new IllegalArgumentException("A valid book copy id is required to update a book copy.");
+        }
+        if (expectedStatus == null) {
+            throw new IllegalArgumentException("Expected book copy status must not be null.");
+        }
+
+        return DatabaseHelper.inTransaction(connection -> {
+            try (PreparedStatement lock = connection.prepareStatement(
+                    "SELECT status FROM book_copies WHERE id = ? FOR UPDATE")) {
+                lock.setInt(1, entity.getId());
+                try (ResultSet resultSet = lock.executeQuery()) {
+                    if (!resultSet.next()
+                            || !expectedStatus.name().equals(resultSet.getString("status"))) return false;
+                }
+            }
+
+            try (PreparedStatement activeLoan = connection.prepareStatement(
+                    "SELECT 1 FROM loans WHERE book_copy_id = ? AND returned_at IS NULL")) {
+                activeLoan.setInt(1, entity.getId());
+                try (ResultSet resultSet = activeLoan.executeQuery()) {
+                    if (resultSet.next()) return false;
+                }
+            }
+
+            String sql = "UPDATE book_copies SET barcode = ?, status = ? WHERE id = ?";
+            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                statement.setString(1, entity.getBarcode());
+                statement.setString(2, entity.getStatus().name());
+                statement.setInt(3, entity.getId());
+                return statement.executeUpdate() == 1;
+            }
+        });
+    }
+
     @Override
     public boolean delete(int id) {
         String sql = "DELETE FROM book_copies WHERE id = ?";
