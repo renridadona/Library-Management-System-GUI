@@ -18,8 +18,11 @@ import library.utils.DatabaseHelper;
 /** JDBC persistence for user accounts. */
 public class UserDao implements CrudService<User> {
 
-    private static final String SELECT_COLUMNS =
-            "id, first_name, last_name, role, email, gender, phone, is_active";
+    private enum ProfileEditor {
+        MEMBER_SELF, STAFF_MEMBER, ADMIN
+    }
+
+    private static final String SELECT_COLUMNS = "id, first_name, last_name, role, email, gender, phone, is_active";
     private static final String SELECT_AUTH_COLUMNS = SELECT_COLUMNS + ", password_hash";
 
     @Override
@@ -27,7 +30,7 @@ public class UserDao implements CrudService<User> {
         String sql = "SELECT " + SELECT_COLUMNS + " FROM users WHERE id = ?";
 
         try (Connection connection = DatabaseConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+                PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, id);
 
             try (ResultSet resultSet = statement.executeQuery()) {
@@ -47,7 +50,7 @@ public class UserDao implements CrudService<User> {
         String sql = "SELECT " + SELECT_AUTH_COLUMNS + " FROM users WHERE LOWER(BTRIM(email)) = ?";
 
         try (Connection connection = DatabaseConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+                PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, email);
 
             try (ResultSet resultSet = statement.executeQuery()) {
@@ -71,7 +74,7 @@ public class UserDao implements CrudService<User> {
         String sql = "SELECT " + SELECT_AUTH_COLUMNS + " FROM users WHERE id = ?";
 
         try (Connection connection = DatabaseConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+                PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, id);
             try (ResultSet resultSet = statement.executeQuery()) {
                 return resultSet.next() ? mapUser(resultSet, true) : null;
@@ -87,8 +90,8 @@ public class UserDao implements CrudService<User> {
         List<User> users = new ArrayList<>();
 
         try (Connection connection = DatabaseConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql);
-             ResultSet resultSet = statement.executeQuery()) {
+                PreparedStatement statement = connection.prepareStatement(sql);
+                ResultSet resultSet = statement.executeQuery()) {
             while (resultSet.next()) {
                 users.add(mapUser(resultSet, false));
             }
@@ -107,7 +110,7 @@ public class UserDao implements CrudService<User> {
         }
         String sql = "INSERT INTO users (first_name, last_name, role, email, gender, phone, password_hash, is_active) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
-        int[] generatedId = {-1};
+        int[] generatedId = { -1 };
 
         boolean created = DatabaseHelper.inTransaction(connection -> {
             try (PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -197,7 +200,114 @@ public class UserDao implements CrudService<User> {
         });
     }
 
-    /** Deactivates another account only for an active admin with a staff profile. */
+    /** A member may update only their own personal account fields. */
+    public boolean updateOwnMemberProfile(User profile) {
+        requireProfile(profile);
+        return updateProfile(profile.getId(), profile, ProfileEditor.MEMBER_SELF);
+    }
+
+    /** Active staff may update personal account fields for a member. */
+    public boolean updateMemberProfileByStaff(int staffUserId, int memberUserId, User profile) {
+        requireId(staffUserId);
+        requireId(memberUserId);
+        requireProfile(profile);
+        if (profile.getId() != memberUserId)
+            return false;
+        return updateProfile(staffUserId, profile, ProfileEditor.STAFF_MEMBER);
+    }
+
+    /**
+     * Active admins may update personal account fields for any account, including
+     * their own.
+     */
+    public boolean updateProfileByAdmin(int adminUserId, int targetUserId, User profile) {
+        requireId(adminUserId);
+        requireId(targetUserId);
+        requireProfile(profile);
+        if (profile.getId() != targetUserId)
+            return false;
+        return updateProfile(adminUserId, profile, ProfileEditor.ADMIN);
+    }
+
+    private boolean updateProfile(int actorUserId, User profile, ProfileEditor editor) {
+        int targetUserId = profile.getId();
+        String sql = "UPDATE users SET first_name = ?, last_name = ?, email = ?, gender = ?, phone = ? WHERE id = ?";
+        return DatabaseHelper.inTransaction(connection -> {
+            if (!lockProfileAccounts(connection, actorUserId, targetUserId)
+                    || !canEditProfile(connection, actorUserId, targetUserId, editor)) {
+                return false;
+            }
+            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                statement.setString(1, profile.getFirstName());
+                statement.setString(2, profile.getLastName());
+                statement.setString(3, profile.getEmail());
+                if (profile.getGender() == null) {
+                    statement.setNull(4, java.sql.Types.VARCHAR);
+                } else {
+                    statement.setString(4, profile.getGender().name());
+                }
+                statement.setString(5, profile.getPhone());
+                statement.setInt(6, targetUserId);
+                return statement.executeUpdate() == 1;
+            }
+        });
+    }
+
+    private boolean lockProfileAccounts(Connection connection, int actorUserId, int targetUserId)
+            throws SQLException {
+        String sql = "SELECT id FROM users WHERE id IN (?, ?) ORDER BY id FOR UPDATE";
+        int expectedRows = actorUserId == targetUserId ? 1 : 2;
+        int lockedRows = 0;
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, actorUserId);
+            statement.setInt(2, targetUserId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next())
+                    lockedRows++;
+            }
+        }
+        return lockedRows == expectedRows;
+    }
+
+    private boolean canEditProfile(Connection connection, int actorUserId, int targetUserId,
+            ProfileEditor editor) throws SQLException {
+        String sql = switch (editor) {
+            case MEMBER_SELF -> "SELECT EXISTS (SELECT 1 FROM users target "
+                    + "JOIN members member_profile ON member_profile.user_id = target.id "
+                    + "WHERE target.id = ? AND target.role = 'MEMBER' AND target.is_active = TRUE)";
+            case STAFF_MEMBER -> "SELECT EXISTS (SELECT 1 FROM users actor "
+                    + "JOIN staff actor_profile ON actor_profile.user_id = actor.id "
+                    + "JOIN users target ON target.id = ? "
+                    + "JOIN members member_profile ON member_profile.user_id = target.id "
+                    + "WHERE actor.id = ? AND actor.role IN ('STAFF', 'ADMIN') AND actor.is_active = TRUE "
+                    + "AND target.role = 'MEMBER')";
+            case ADMIN -> "SELECT EXISTS (SELECT 1 FROM users actor "
+                    + "JOIN staff actor_profile ON actor_profile.user_id = actor.id "
+                    + "JOIN users target ON target.id = ? "
+                    + "WHERE actor.id = ? AND actor.role = 'ADMIN' AND actor.is_active = TRUE)";
+        };
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, targetUserId);
+            if (editor != ProfileEditor.MEMBER_SELF)
+                statement.setInt(2, actorUserId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next() && resultSet.getBoolean(1);
+            }
+        }
+    }
+
+    private void requireProfile(User profile) {
+        if (profile == null)
+            throw new IllegalArgumentException("Profile details must not be null.");
+        requireId(profile.getId());
+        requireText(profile.getFirstName(), "First name");
+        requireText(profile.getLastName(), "Last name");
+        requireText(profile.getEmail(), "Email");
+    }
+
+    /**
+     * Deactivates another account only for an active admin with a staff profile.
+     */
     public boolean deactivateByAdmin(int adminUserId, int targetUserId) {
         requireId(adminUserId);
         requireId(targetUserId);

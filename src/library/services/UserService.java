@@ -7,7 +7,10 @@ import library.exceptions.LibraryException;
 import library.models.users.User;
 import library.utils.PasswordHasher;
 
-/** User-account use cases. Password hashes are kept inside this service and the DAO. */
+/**
+ * User-account use cases. Password hashes are kept inside this service and the
+ * DAO.
+ */
 public final class UserService {
 
     private static final int MIN_PASSWORD_LENGTH = 12;
@@ -28,7 +31,10 @@ public final class UserService {
         this.passwordHasher = passwordHasher;
     }
 
-    /** Authenticates a user; returns a hash-free User or throws a generic credential error. */
+    /**
+     * Authenticates a user; returns a hash-free User or throws a generic credential
+     * error.
+     */
     public User authenticate(String email, char[] rawPassword) throws LibraryException {
         try {
             String normalizedEmail = normalizeLoginEmail(email);
@@ -57,7 +63,10 @@ public final class UserService {
         }
     }
 
-    /** Looks up a hash-free account by id; use the authenticated user's id for self-service reads. */
+    /**
+     * Looks up a hash-free account by id; use the authenticated user's id for
+     * self-service reads.
+     */
     public User findAccountById(int userId) throws LibraryException {
         requireId(userId, "User id");
         try {
@@ -67,7 +76,10 @@ public final class UserService {
         }
     }
 
-    /** Updates another account; only an active administrator may call this operation. */
+    /**
+     * Updates another account; only an active administrator may call this
+     * operation.
+     */
     public void updateAccountByAdmin(int adminUserId, User account) throws LibraryException {
         requireId(adminUserId, "Administrator id");
         User normalized = validateAndNormalizeAccount(account);
@@ -76,14 +88,70 @@ public final class UserService {
         }
         try {
             if (!userDao.updateByAdmin(adminUserId, normalized)) {
-                throw new LibraryException("Account update was not applied; check authorization, account state, and profile role rules.");
+                throw new LibraryException(
+                        "Account update was not applied; check authorization, account state, and profile role rules.");
             }
         } catch (IllegalStateException exception) {
             throw new LibraryException("The account could not be updated.", exception);
         }
     }
 
-    /** Deactivates another account; only an active administrator may call this operation. */
+    /** A member may update their own name, email, gender, and phone only. */
+    public void updateOwnMemberProfile(int memberUserId, User profile) throws LibraryException {
+        requireId(memberUserId, "Member user id");
+        User normalized = normalizeProfile(memberUserId, profile);
+        try {
+            if (!userDao.updateOwnMemberProfile(normalized)) {
+                throw new LibraryException(
+                        "Profile update was not applied; only an active member may edit their own profile.");
+            }
+        } catch (IllegalStateException exception) {
+            throw new LibraryException("Member profile could not be updated; the email may already be in use.",
+                    exception);
+        }
+    }
+
+    /**
+     * Active staff or admins may update a member's name, email, gender, and phone.
+     */
+    public void updateMemberProfileByStaff(int staffUserId, int memberUserId, User profile)
+            throws LibraryException {
+        requireId(staffUserId, "Staff user id");
+        requireId(memberUserId, "Member user id");
+        User normalized = normalizeProfile(memberUserId, profile);
+        try {
+            if (!userDao.updateMemberProfileByStaff(staffUserId, memberUserId, normalized)) {
+                throw new LibraryException("Profile update was not applied; verify staff access and member account.");
+            }
+        } catch (IllegalStateException exception) {
+            throw new LibraryException("Member profile could not be updated; the email may already be in use.",
+                    exception);
+        }
+    }
+
+    /**
+     * An active admin may update personal fields on any account, including their
+     * own.
+     */
+    public void updateProfileByAdmin(int adminUserId, int targetUserId, User profile) throws LibraryException {
+        requireId(adminUserId, "Administrator id");
+        requireId(targetUserId, "Target user id");
+        User normalized = normalizeProfile(targetUserId, profile);
+        try {
+            if (!userDao.updateProfileByAdmin(adminUserId, targetUserId, normalized)) {
+                throw new LibraryException(
+                        "Profile update was not applied; verify administrator access and target account.");
+            }
+        } catch (IllegalStateException exception) {
+            throw new LibraryException("User profile could not be updated; the email may already be in use.",
+                    exception);
+        }
+    }
+
+    /**
+     * Deactivates another account; only an active administrator may call this
+     * operation.
+     */
     public void deactivateAccountByAdmin(int adminUserId, int targetUserId) throws LibraryException {
         requireId(adminUserId, "Administrator id");
         requireId(targetUserId, "User id");
@@ -92,14 +160,18 @@ public final class UserService {
         }
         try {
             if (!userDao.deactivateByAdmin(adminUserId, targetUserId)) {
-                throw new LibraryException("Account deactivation was not applied; check authorization and account state.");
+                throw new LibraryException(
+                        "Account deactivation was not applied; check authorization and account state.");
             }
         } catch (IllegalStateException exception) {
             throw new LibraryException("The account could not be deactivated.", exception);
         }
     }
 
-    /** Changes the authenticated user's password after verifying the current password. */
+    /**
+     * Changes the authenticated user's password after verifying the current
+     * password.
+     */
     public void changeOwnPassword(int authenticatedUserId, char[] currentPassword, char[] newPassword)
             throws LibraryException {
         try {
@@ -116,7 +188,8 @@ public final class UserService {
             String newHash = passwordHasher.hash(newPassword);
             try {
                 if (!userDao.changeOwnPassword(authenticatedUserId, verifiedHash, newHash)) {
-                    throw new LibraryException("Password change was not applied; the password may have changed concurrently.");
+                    throw new LibraryException(
+                            "Password change was not applied; the password may have changed concurrently.");
                 }
             } finally {
                 authenticationUser.setPasswordHash(null);
@@ -129,7 +202,10 @@ public final class UserService {
         }
     }
 
-    /** Resets a member's password; the DAO verifies that the actor is an active administrator. */
+    /**
+     * Resets a member's password; the DAO verifies that the actor is an active
+     * administrator.
+     */
     public void resetMemberPasswordByAdmin(int adminUserId, int memberUserId, char[] newPassword)
             throws LibraryException {
         try {
@@ -139,7 +215,8 @@ public final class UserService {
 
             String newHash = passwordHasher.hash(newPassword);
             if (!userDao.resetMemberPassword(adminUserId, memberUserId, newHash)) {
-                throw new LibraryException("Password reset was not applied; verify administrator access and member account.");
+                throw new LibraryException(
+                        "Password reset was not applied; verify administrator access and member account.");
             }
         } catch (IllegalStateException exception) {
             throw new LibraryException("The password reset could not be completed.", exception);
@@ -168,6 +245,26 @@ public final class UserService {
         if (account.getRole() == null) {
             throw new LibraryException("Role is required.");
         }
+        return normalized;
+    }
+
+    private User normalizeProfile(int targetUserId, User profile) throws LibraryException {
+        if (profile == null)
+            throw new LibraryException("Profile details are required.");
+        User normalized = new User();
+        normalized.setId(targetUserId);
+        normalized.setFirstName(requiredField("First name", profile.getFirstName(), 100));
+        normalized.setLastName(requiredField("Last name", profile.getLastName(), 100));
+        normalized.setEmail(normalizeAccountEmail(profile.getEmail()));
+        if (profile.getPhone() != null && !profile.getPhone().isBlank()) {
+            normalized.setPhone(profile.getPhone().trim());
+            if (normalized.getPhone().length() > 30) {
+                throw new LibraryException("Phone must be at most 30 characters.");
+            }
+        } else {
+            normalized.setPhone(null);
+        }
+        normalized.setGender(profile.getGender());
         return normalized;
     }
 

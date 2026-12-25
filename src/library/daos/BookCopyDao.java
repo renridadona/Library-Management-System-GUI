@@ -17,14 +17,16 @@ import library.utils.DatabaseHelper;
 /** JDBC persistence for physical book copies. */
 public class BookCopyDao implements CrudService<BookCopy> {
 
-    private static final String SELECT_COLUMNS = "id, book_id, barcode, status";
+    private static final String SELECT_COLUMNS = "c.id, c.book_id, c.barcode, c.status, b.title";
+
+    private static final String FROM_JOINED = " FROM book_copies c JOIN books b ON b.id = c.book_id";
 
     @Override
     public BookCopy findById(int id) {
-        String sql = "SELECT " + SELECT_COLUMNS + " FROM book_copies WHERE id = ?";
+        String sql = "SELECT " + SELECT_COLUMNS + FROM_JOINED + " WHERE c.id = ?";
 
         try (Connection connection = DatabaseConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+                PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, id);
 
             try (ResultSet resultSet = statement.executeQuery()) {
@@ -37,12 +39,12 @@ public class BookCopyDao implements CrudService<BookCopy> {
 
     @Override
     public List<BookCopy> listAll() {
-        String sql = "SELECT " + SELECT_COLUMNS + " FROM book_copies ORDER BY id";
+        String sql = "SELECT " + SELECT_COLUMNS + FROM_JOINED + " ORDER BY c.id";
         List<BookCopy> copies = new ArrayList<>();
 
         try (Connection connection = DatabaseConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql);
-             ResultSet resultSet = statement.executeQuery()) {
+                PreparedStatement statement = connection.prepareStatement(sql);
+                ResultSet resultSet = statement.executeQuery()) {
             while (resultSet.next()) {
                 copies.add(mapBookCopy(resultSet));
             }
@@ -56,7 +58,7 @@ public class BookCopyDao implements CrudService<BookCopy> {
     public boolean create(BookCopy entity) {
         requireBookCopy(entity);
         String sql = "INSERT INTO book_copies (book_id, barcode, status) VALUES (?, ?, ?)";
-        int[] generatedId = {-1};
+        int[] generatedId = { -1 };
 
         boolean created = DatabaseHelper.inTransaction(connection -> {
             try (PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -104,7 +106,10 @@ public class BookCopyDao implements CrudService<BookCopy> {
         });
     }
 
-    /** Updates barcode/status only when status is unchanged since read and no loan is active. */
+    /**
+     * Updates barcode/status only when status is unchanged since read and no loan
+     * is active.
+     */
     public boolean updateIfNotOnLoan(BookCopy entity, CopyStatus expectedStatus) {
         requireBookCopy(entity);
         if (entity.getId() <= 0) {
@@ -120,7 +125,8 @@ public class BookCopyDao implements CrudService<BookCopy> {
                 lock.setInt(1, entity.getId());
                 try (ResultSet resultSet = lock.executeQuery()) {
                     if (!resultSet.next()
-                            || !expectedStatus.name().equals(resultSet.getString("status"))) return false;
+                            || !expectedStatus.name().equals(resultSet.getString("status")))
+                        return false;
                 }
             }
 
@@ -128,7 +134,8 @@ public class BookCopyDao implements CrudService<BookCopy> {
                     "SELECT 1 FROM loans WHERE book_copy_id = ? AND returned_at IS NULL")) {
                 activeLoan.setInt(1, entity.getId());
                 try (ResultSet resultSet = activeLoan.executeQuery()) {
-                    if (resultSet.next()) return false;
+                    if (resultSet.next())
+                        return false;
                 }
             }
 
@@ -160,6 +167,7 @@ public class BookCopyDao implements CrudService<BookCopy> {
         bookCopy.setBookId(resultSet.getInt("book_id"));
         bookCopy.setBarcode(resultSet.getString("barcode"));
         bookCopy.setStatus(CopyStatus.valueOf(resultSet.getString("status")));
+        bookCopy.setTitle(resultSet.getString("title"));
         return bookCopy;
     }
 
