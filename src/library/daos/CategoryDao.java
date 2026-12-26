@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import library.interfaces.CrudService;
+import library.models.catalogs.Book;
 import library.models.catalogs.Category;
 import library.utils.DatabaseConnection;
 import library.utils.DatabaseHelper;
@@ -16,8 +17,10 @@ import library.utils.DatabaseHelper;
 /**
  * JDBC persistence for categories.
  *
- * <p>Expects a {@code categories} table with {@code id}, {@code name}, and
- * {@code description} columns. The database is expected to generate {@code id}.</p>
+ * <p>
+ * Expects a {@code categories} table with {@code id}, {@code name}, and
+ * {@code description} columns. The database is expected to generate {@code id}.
+ * </p>
  */
 public class CategoryDao implements CrudService<Category> {
 
@@ -28,12 +31,18 @@ public class CategoryDao implements CrudService<Category> {
         String sql = "SELECT " + SELECT_COLUMNS + " FROM categories WHERE id = ?";
 
         try (Connection connection = DatabaseConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+                PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, id);
 
+            Category category;
             try (ResultSet resultSet = statement.executeQuery()) {
-                return resultSet.next() ? mapCategory(resultSet) : null;
+                if (!resultSet.next()) {
+                    return null;
+                }
+                category = mapCategory(resultSet);
             }
+            category.setBooks(findBooksByCategoryId(connection, id));
+            return category;
         } catch (SQLException exception) {
             throw new IllegalStateException("Failed to find category with id " + id + ".", exception);
         }
@@ -45,8 +54,8 @@ public class CategoryDao implements CrudService<Category> {
         List<Category> categories = new ArrayList<>();
 
         try (Connection connection = DatabaseConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql);
-             ResultSet resultSet = statement.executeQuery()) {
+                PreparedStatement statement = connection.prepareStatement(sql);
+                ResultSet resultSet = statement.executeQuery()) {
             while (resultSet.next()) {
                 categories.add(mapCategory(resultSet));
             }
@@ -59,7 +68,7 @@ public class CategoryDao implements CrudService<Category> {
     @Override
     public boolean create(Category entity) {
         String sql = "INSERT INTO categories (name, description) VALUES (?, ?)";
-        int[] generatedId = {-1};
+        int[] generatedId = { -1 };
 
         boolean created = DatabaseHelper.inTransaction(connection -> {
             try (PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -117,5 +126,29 @@ public class CategoryDao implements CrudService<Category> {
         category.setName(resultSet.getString("name"));
         category.setDescription(resultSet.getString("description"));
         return category;
+    }
+
+    private List<Book> findBooksByCategoryId(Connection connection, int categoryId) throws SQLException {
+        String sql = "SELECT id, title, isbn, description, category_id, publication_year, author "
+                + "FROM books WHERE category_id = ? ORDER BY id";
+        List<Book> books = new ArrayList<>();
+
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, categoryId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    Book book = new Book();
+                    book.setId(resultSet.getInt("id"));
+                    book.setTitle(resultSet.getString("title"));
+                    book.setIsbn(resultSet.getString("isbn"));
+                    book.setDescription(resultSet.getString("description"));
+                    book.setCategoryId(resultSet.getInt("category_id"));
+                    book.setPublicationYear(resultSet.getInt("publication_year"));
+                    book.setAuthor(resultSet.getString("author"));
+                    books.add(book);
+                }
+            }
+        }
+        return books;
     }
 }

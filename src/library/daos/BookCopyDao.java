@@ -54,6 +54,28 @@ public class BookCopyDao implements CrudService<BookCopy> {
         }
     }
 
+    /** Lists all copies belonging to a book, ordered by copy id. */
+    public List<BookCopy> listByBookId(int bookId) {
+        if (bookId <= 0) {
+            throw new IllegalArgumentException("A valid book id is required.");
+        }
+        String sql = "SELECT " + SELECT_COLUMNS + FROM_JOINED + " WHERE c.book_id = ? ORDER BY c.id";
+        List<BookCopy> copies = new ArrayList<>();
+
+        try (Connection connection = DatabaseConnection.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, bookId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    copies.add(mapBookCopy(resultSet));
+                }
+            }
+            return copies;
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Failed to list copies for book " + bookId + ".", exception);
+        }
+    }
+
     @Override
     public boolean create(BookCopy entity) {
         requireBookCopy(entity);

@@ -19,7 +19,10 @@ import library.models.users.User;
 import library.utils.DatabaseConnection;
 import library.utils.DatabaseHelper;
 
-/** JDBC persistence for staff profiles. STAFF and ADMIN users both require a staff profile. */
+/**
+ * JDBC persistence for staff profiles. STAFF and ADMIN users both require a
+ * staff profile.
+ */
 public class StaffDao implements CrudService<Staff> {
 
     private static final String SELECT_COLUMNS = "s.id, s.user_id, s.hired_at, s.position, "
@@ -34,7 +37,7 @@ public class StaffDao implements CrudService<Staff> {
         String sql = "SELECT " + SELECT_COLUMNS + FROM_JOINED + " WHERE s.id = ?";
 
         try (Connection connection = DatabaseConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+                PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, id);
             try (ResultSet resultSet = statement.executeQuery()) {
                 return resultSet.next() ? mapStaff(resultSet) : null;
@@ -50,7 +53,7 @@ public class StaffDao implements CrudService<Staff> {
         String sql = "SELECT " + SELECT_COLUMNS + FROM_JOINED + " WHERE s.user_id = ?";
 
         try (Connection connection = DatabaseConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+                PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, userId);
             try (ResultSet resultSet = statement.executeQuery()) {
                 return resultSet.next() ? mapStaff(resultSet) : null;
@@ -62,12 +65,13 @@ public class StaffDao implements CrudService<Staff> {
 
     @Override
     public List<Staff> listAll() {
-        String sql = "SELECT " + SELECT_COLUMNS + FROM_JOINED + " ORDER BY s.id";
+        String sql = "SELECT " + SELECT_COLUMNS + FROM_JOINED
+                + " ORDER BY CASE u.role WHEN 'ADMIN' THEN 0 WHEN 'STAFF' THEN 1 ELSE 2 END, s.id";
         List<Staff> staffMembers = new ArrayList<>();
 
         try (Connection connection = DatabaseConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql);
-             ResultSet resultSet = statement.executeQuery()) {
+                PreparedStatement statement = connection.prepareStatement(sql);
+                ResultSet resultSet = statement.executeQuery()) {
             while (resultSet.next()) {
                 staffMembers.add(mapStaff(resultSet));
             }
@@ -82,7 +86,7 @@ public class StaffDao implements CrudService<Staff> {
         int userId = requireStaff(entity, false);
         String sql = "INSERT INTO staff (user_id, hired_at, position, max_active_loans, salary) "
                 + "VALUES (?, COALESCE(?, CURRENT_TIMESTAMP), ?, ?, ?)";
-        int[] generatedId = {-1};
+        int[] generatedId = { -1 };
         LocalDateTime hiredAt = entity.getHiredAt();
 
         boolean created = DatabaseHelper.inTransaction(connection -> {
@@ -181,16 +185,22 @@ public class StaffDao implements CrudService<Staff> {
         });
     }
 
-    /** Creates a STAFF user and profile atomically; the actor must be an active admin. */
+    /**
+     * Creates a STAFF user and profile atomically; the actor must be an active
+     * admin.
+     */
     public boolean createStaffByAdmin(int actorUserId, User user, Staff staff) {
         requireId(actorUserId, "acting user");
-        if (user == null) throw new IllegalArgumentException("User must not be null.");
-        if (staff == null) throw new IllegalArgumentException("Staff profile must not be null.");
+        if (user == null)
+            throw new IllegalArgumentException("User must not be null.");
+        if (staff == null)
+            throw new IllegalArgumentException("Staff profile must not be null.");
         requireText(user.getFirstName(), "First name");
         requireText(user.getLastName(), "Last name");
         requireText(user.getEmail(), "Email");
         requireText(user.getPasswordHash(), "Password hash");
-        if (staff.getMaxActiveLoans() < 0) throw new IllegalArgumentException("Maximum active loans must not be negative.");
+        if (staff.getMaxActiveLoans() < 0)
+            throw new IllegalArgumentException("Maximum active loans must not be negative.");
         if (staff.getSalary() != null && staff.getSalary().signum() < 0) {
             throw new IllegalArgumentException("Salary must not be negative.");
         }
@@ -199,39 +209,56 @@ public class StaffDao implements CrudService<Staff> {
                 + "VALUES (?, ?, 'STAFF', ?, ?, ?, ?, TRUE)";
         String insertStaff = "INSERT INTO staff (user_id, hired_at, position, max_active_loans, salary) "
                 + "VALUES (?, COALESCE(?, CURRENT_TIMESTAMP), ?, ?, ?)";
-        int[] ids = {-1, -1};
+        int[] ids = { -1, -1 };
 
         boolean created = DatabaseHelper.inTransaction(connection -> {
-            if (!hasActiveAdminActor(connection, actorUserId)) return false;
+            if (!hasActiveAdminActor(connection, actorUserId))
+                return false;
 
-            try (PreparedStatement statement = connection.prepareStatement(insertUser, Statement.RETURN_GENERATED_KEYS)) {
+            try (PreparedStatement statement = connection.prepareStatement(insertUser,
+                    Statement.RETURN_GENERATED_KEYS)) {
                 statement.setString(1, user.getFirstName().trim());
                 statement.setString(2, user.getLastName().trim());
                 statement.setString(3, user.getEmail().trim().toLowerCase(java.util.Locale.ROOT));
-                if (user.getGender() == null) statement.setNull(4, Types.VARCHAR);
-                else statement.setString(4, user.getGender().name());
-                if (user.getPhone() == null || user.getPhone().isBlank()) statement.setNull(5, Types.VARCHAR);
-                else statement.setString(5, user.getPhone().trim());
+                if (user.getGender() == null)
+                    statement.setNull(4, Types.VARCHAR);
+                else
+                    statement.setString(4, user.getGender().name());
+                if (user.getPhone() == null || user.getPhone().isBlank())
+                    statement.setNull(5, Types.VARCHAR);
+                else
+                    statement.setString(5, user.getPhone().trim());
                 statement.setString(6, user.getPasswordHash());
-                if (statement.executeUpdate() != 1) return false;
+                if (statement.executeUpdate() != 1)
+                    return false;
                 try (ResultSet keys = statement.getGeneratedKeys()) {
-                    if (!keys.next()) throw new SQLException("The database did not return the generated user id.");
+                    if (!keys.next())
+                        throw new SQLException("The database did not return the generated user id.");
                     ids[0] = keys.getInt(1);
                 }
             }
 
-            try (PreparedStatement statement = connection.prepareStatement(insertStaff, Statement.RETURN_GENERATED_KEYS)) {
+            try (PreparedStatement statement = connection.prepareStatement(insertStaff,
+                    Statement.RETURN_GENERATED_KEYS)) {
                 statement.setInt(1, ids[0]);
-                if (staff.getHiredAt() == null) statement.setNull(2, Types.TIMESTAMP);
-                else statement.setTimestamp(2, Timestamp.valueOf(staff.getHiredAt()));
-                if (staff.getPosition() == null || staff.getPosition().isBlank()) statement.setNull(3, Types.VARCHAR);
-                else statement.setString(3, staff.getPosition().trim());
+                if (staff.getHiredAt() == null)
+                    statement.setNull(2, Types.TIMESTAMP);
+                else
+                    statement.setTimestamp(2, Timestamp.valueOf(staff.getHiredAt()));
+                if (staff.getPosition() == null || staff.getPosition().isBlank())
+                    statement.setNull(3, Types.VARCHAR);
+                else
+                    statement.setString(3, staff.getPosition().trim());
                 statement.setInt(4, staff.getMaxActiveLoans());
-                if (staff.getSalary() == null) statement.setNull(5, Types.NUMERIC);
-                else statement.setBigDecimal(5, staff.getSalary());
-                if (statement.executeUpdate() != 1) return false;
+                if (staff.getSalary() == null)
+                    statement.setNull(5, Types.NUMERIC);
+                else
+                    statement.setBigDecimal(5, staff.getSalary());
+                if (statement.executeUpdate() != 1)
+                    return false;
                 try (ResultSet keys = statement.getGeneratedKeys()) {
-                    if (!keys.next()) throw new SQLException("The database did not return the generated staff id.");
+                    if (!keys.next())
+                        throw new SQLException("The database did not return the generated staff id.");
                     ids[1] = keys.getInt(1);
                 }
             }
@@ -249,16 +276,22 @@ public class StaffDao implements CrudService<Staff> {
         return created;
     }
 
-    /** Creates a STAFF account and profile, then promotes it to ADMIN in the same transaction. */
+    /**
+     * Creates a STAFF account and profile, then promotes it to ADMIN in the same
+     * transaction.
+     */
     public boolean createAdminByAdmin(int actorUserId, User user, Staff staff) {
         requireId(actorUserId, "acting user");
-        if (user == null) throw new IllegalArgumentException("User must not be null.");
-        if (staff == null) throw new IllegalArgumentException("Staff profile must not be null.");
+        if (user == null)
+            throw new IllegalArgumentException("User must not be null.");
+        if (staff == null)
+            throw new IllegalArgumentException("Staff profile must not be null.");
         requireText(user.getFirstName(), "First name");
         requireText(user.getLastName(), "Last name");
         requireText(user.getEmail(), "Email");
         requireText(user.getPasswordHash(), "Password hash");
-        if (staff.getMaxActiveLoans() < 0) throw new IllegalArgumentException("Maximum active loans must not be negative.");
+        if (staff.getMaxActiveLoans() < 0)
+            throw new IllegalArgumentException("Maximum active loans must not be negative.");
         if (staff.getSalary() != null && staff.getSalary().signum() < 0) {
             throw new IllegalArgumentException("Salary must not be negative.");
         }
@@ -268,46 +301,64 @@ public class StaffDao implements CrudService<Staff> {
         String insertStaff = "INSERT INTO staff (user_id, hired_at, position, max_active_loans, salary) "
                 + "VALUES (?, COALESCE(?, CURRENT_TIMESTAMP), ?, ?, ?)";
         String promote = "UPDATE users SET role = 'ADMIN' WHERE id = ? AND role = 'STAFF'";
-        int[] ids = {-1, -1};
+        int[] ids = { -1, -1 };
 
         boolean created = DatabaseHelper.inTransaction(connection -> {
-            if (!hasActiveAdminActor(connection, actorUserId)) return false;
+            if (!hasActiveAdminActor(connection, actorUserId))
+                return false;
 
-            try (PreparedStatement statement = connection.prepareStatement(insertUser, Statement.RETURN_GENERATED_KEYS)) {
+            try (PreparedStatement statement = connection.prepareStatement(insertUser,
+                    Statement.RETURN_GENERATED_KEYS)) {
                 statement.setString(1, user.getFirstName().trim());
                 statement.setString(2, user.getLastName().trim());
                 statement.setString(3, user.getEmail().trim().toLowerCase(java.util.Locale.ROOT));
-                if (user.getGender() == null) statement.setNull(4, Types.VARCHAR);
-                else statement.setString(4, user.getGender().name());
-                if (user.getPhone() == null || user.getPhone().isBlank()) statement.setNull(5, Types.VARCHAR);
-                else statement.setString(5, user.getPhone().trim());
+                if (user.getGender() == null)
+                    statement.setNull(4, Types.VARCHAR);
+                else
+                    statement.setString(4, user.getGender().name());
+                if (user.getPhone() == null || user.getPhone().isBlank())
+                    statement.setNull(5, Types.VARCHAR);
+                else
+                    statement.setString(5, user.getPhone().trim());
                 statement.setString(6, user.getPasswordHash());
-                if (statement.executeUpdate() != 1) return false;
+                if (statement.executeUpdate() != 1)
+                    return false;
                 try (ResultSet keys = statement.getGeneratedKeys()) {
-                    if (!keys.next()) throw new SQLException("The database did not return the generated user id.");
+                    if (!keys.next())
+                        throw new SQLException("The database did not return the generated user id.");
                     ids[0] = keys.getInt(1);
                 }
             }
 
-            try (PreparedStatement statement = connection.prepareStatement(insertStaff, Statement.RETURN_GENERATED_KEYS)) {
+            try (PreparedStatement statement = connection.prepareStatement(insertStaff,
+                    Statement.RETURN_GENERATED_KEYS)) {
                 statement.setInt(1, ids[0]);
-                if (staff.getHiredAt() == null) statement.setNull(2, Types.TIMESTAMP);
-                else statement.setTimestamp(2, Timestamp.valueOf(staff.getHiredAt()));
-                if (staff.getPosition() == null || staff.getPosition().isBlank()) statement.setNull(3, Types.VARCHAR);
-                else statement.setString(3, staff.getPosition().trim());
+                if (staff.getHiredAt() == null)
+                    statement.setNull(2, Types.TIMESTAMP);
+                else
+                    statement.setTimestamp(2, Timestamp.valueOf(staff.getHiredAt()));
+                if (staff.getPosition() == null || staff.getPosition().isBlank())
+                    statement.setNull(3, Types.VARCHAR);
+                else
+                    statement.setString(3, staff.getPosition().trim());
                 statement.setInt(4, staff.getMaxActiveLoans());
-                if (staff.getSalary() == null) statement.setNull(5, Types.NUMERIC);
-                else statement.setBigDecimal(5, staff.getSalary());
-                if (statement.executeUpdate() != 1) return false;
+                if (staff.getSalary() == null)
+                    statement.setNull(5, Types.NUMERIC);
+                else
+                    statement.setBigDecimal(5, staff.getSalary());
+                if (statement.executeUpdate() != 1)
+                    return false;
                 try (ResultSet keys = statement.getGeneratedKeys()) {
-                    if (!keys.next()) throw new SQLException("The database did not return the generated staff id.");
+                    if (!keys.next())
+                        throw new SQLException("The database did not return the generated staff id.");
                     ids[1] = keys.getInt(1);
                 }
             }
 
             try (PreparedStatement statement = connection.prepareStatement(promote)) {
                 statement.setInt(1, ids[0]);
-                if (statement.executeUpdate() != 1) return false;
+                if (statement.executeUpdate() != 1)
+                    return false;
             }
             return true;
         });
@@ -325,13 +376,16 @@ public class StaffDao implements CrudService<Staff> {
 
     /** Bootstraps the first administrator only while the users table is empty. */
     public boolean bootstrapFirstAdmin(User user, Staff staff) {
-        if (user == null) throw new IllegalArgumentException("User must not be null.");
-        if (staff == null) throw new IllegalArgumentException("Staff profile must not be null.");
+        if (user == null)
+            throw new IllegalArgumentException("User must not be null.");
+        if (staff == null)
+            throw new IllegalArgumentException("Staff profile must not be null.");
         requireText(user.getFirstName(), "First name");
         requireText(user.getLastName(), "Last name");
         requireText(user.getEmail(), "Email");
         requireText(user.getPasswordHash(), "Password hash");
-        if (staff.getMaxActiveLoans() < 0) throw new IllegalArgumentException("Maximum active loans must not be negative.");
+        if (staff.getMaxActiveLoans() < 0)
+            throw new IllegalArgumentException("Maximum active loans must not be negative.");
         if (staff.getSalary() != null && staff.getSalary().signum() < 0) {
             throw new IllegalArgumentException("Salary must not be negative.");
         }
@@ -341,7 +395,7 @@ public class StaffDao implements CrudService<Staff> {
         String insertStaff = "INSERT INTO staff (user_id, hired_at, position, max_active_loans, salary) "
                 + "VALUES (?, COALESCE(?, CURRENT_TIMESTAMP), ?, ?, ?)";
         String promote = "UPDATE users SET role = 'ADMIN' WHERE id = ? AND role = 'STAFF'";
-        int[] ids = {-1, -1};
+        int[] ids = { -1, -1 };
 
         boolean created = DatabaseHelper.inTransaction(connection -> {
             try (Statement lock = connection.createStatement()) {
@@ -349,38 +403,55 @@ public class StaffDao implements CrudService<Staff> {
             }
             try (PreparedStatement existing = connection.prepareStatement("SELECT EXISTS (SELECT 1 FROM users)")) {
                 try (ResultSet resultSet = existing.executeQuery()) {
-                    if (!resultSet.next() || resultSet.getBoolean(1)) return false;
+                    if (!resultSet.next() || resultSet.getBoolean(1))
+                        return false;
                 }
             }
 
-            try (PreparedStatement statement = connection.prepareStatement(insertUser, Statement.RETURN_GENERATED_KEYS)) {
+            try (PreparedStatement statement = connection.prepareStatement(insertUser,
+                    Statement.RETURN_GENERATED_KEYS)) {
                 statement.setString(1, user.getFirstName().trim());
                 statement.setString(2, user.getLastName().trim());
                 statement.setString(3, user.getEmail().trim().toLowerCase(java.util.Locale.ROOT));
-                if (user.getGender() == null) statement.setNull(4, Types.VARCHAR);
-                else statement.setString(4, user.getGender().name());
-                if (user.getPhone() == null || user.getPhone().isBlank()) statement.setNull(5, Types.VARCHAR);
-                else statement.setString(5, user.getPhone().trim());
+                if (user.getGender() == null)
+                    statement.setNull(4, Types.VARCHAR);
+                else
+                    statement.setString(4, user.getGender().name());
+                if (user.getPhone() == null || user.getPhone().isBlank())
+                    statement.setNull(5, Types.VARCHAR);
+                else
+                    statement.setString(5, user.getPhone().trim());
                 statement.setString(6, user.getPasswordHash());
-                if (statement.executeUpdate() != 1) return false;
+                if (statement.executeUpdate() != 1)
+                    return false;
                 try (ResultSet keys = statement.getGeneratedKeys()) {
-                    if (!keys.next()) throw new SQLException("The database did not return the first admin user id.");
+                    if (!keys.next())
+                        throw new SQLException("The database did not return the first admin user id.");
                     ids[0] = keys.getInt(1);
                 }
             }
 
-            try (PreparedStatement statement = connection.prepareStatement(insertStaff, Statement.RETURN_GENERATED_KEYS)) {
+            try (PreparedStatement statement = connection.prepareStatement(insertStaff,
+                    Statement.RETURN_GENERATED_KEYS)) {
                 statement.setInt(1, ids[0]);
-                if (staff.getHiredAt() == null) statement.setNull(2, Types.TIMESTAMP);
-                else statement.setTimestamp(2, Timestamp.valueOf(staff.getHiredAt()));
-                if (staff.getPosition() == null || staff.getPosition().isBlank()) statement.setNull(3, Types.VARCHAR);
-                else statement.setString(3, staff.getPosition().trim());
+                if (staff.getHiredAt() == null)
+                    statement.setNull(2, Types.TIMESTAMP);
+                else
+                    statement.setTimestamp(2, Timestamp.valueOf(staff.getHiredAt()));
+                if (staff.getPosition() == null || staff.getPosition().isBlank())
+                    statement.setNull(3, Types.VARCHAR);
+                else
+                    statement.setString(3, staff.getPosition().trim());
                 statement.setInt(4, staff.getMaxActiveLoans());
-                if (staff.getSalary() == null) statement.setNull(5, Types.NUMERIC);
-                else statement.setBigDecimal(5, staff.getSalary());
-                if (statement.executeUpdate() != 1) return false;
+                if (staff.getSalary() == null)
+                    statement.setNull(5, Types.NUMERIC);
+                else
+                    statement.setBigDecimal(5, staff.getSalary());
+                if (statement.executeUpdate() != 1)
+                    return false;
                 try (ResultSet keys = statement.getGeneratedKeys()) {
-                    if (!keys.next()) throw new SQLException("The database did not return the first admin staff id.");
+                    if (!keys.next())
+                        throw new SQLException("The database did not return the first admin staff id.");
                     ids[1] = keys.getInt(1);
                 }
             }
@@ -405,23 +476,30 @@ public class StaffDao implements CrudService<Staff> {
     /** Updates a staff profile fields; the actor must be an active admin. */
     public boolean updateByAdmin(int actorUserId, Staff staff) {
         requireId(actorUserId, "acting user");
-        if (staff == null) throw new IllegalArgumentException("Staff profile must not be null.");
+        if (staff == null)
+            throw new IllegalArgumentException("Staff profile must not be null.");
         requireId(staff.getId(), "staff");
         requireId(staff.getUserId(), "user");
-        if (staff.getMaxActiveLoans() < 0) throw new IllegalArgumentException("Maximum active loans must not be negative.");
+        if (staff.getMaxActiveLoans() < 0)
+            throw new IllegalArgumentException("Maximum active loans must not be negative.");
         if (staff.getSalary() != null && staff.getSalary().signum() < 0) {
             throw new IllegalArgumentException("Salary must not be negative.");
         }
 
         String sql = "UPDATE staff SET position = ?, max_active_loans = ?, salary = ? WHERE id = ? AND user_id = ?";
         return DatabaseHelper.inTransaction(connection -> {
-            if (!hasActiveAdminActor(connection, actorUserId)) return false;
+            if (!hasActiveAdminActor(connection, actorUserId))
+                return false;
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                if (staff.getPosition() == null || staff.getPosition().isBlank()) statement.setNull(1, Types.VARCHAR);
-                else statement.setString(1, staff.getPosition().trim());
+                if (staff.getPosition() == null || staff.getPosition().isBlank())
+                    statement.setNull(1, Types.VARCHAR);
+                else
+                    statement.setString(1, staff.getPosition().trim());
                 statement.setInt(2, staff.getMaxActiveLoans());
-                if (staff.getSalary() == null) statement.setNull(3, Types.NUMERIC);
-                else statement.setBigDecimal(3, staff.getSalary());
+                if (staff.getSalary() == null)
+                    statement.setNull(3, Types.NUMERIC);
+                else
+                    statement.setBigDecimal(3, staff.getSalary());
                 statement.setInt(4, staff.getId());
                 statement.setInt(5, staff.getUserId());
                 return statement.executeUpdate() == 1;
@@ -437,14 +515,18 @@ public class StaffDao implements CrudService<Staff> {
                 + "WHERE u.id = ? AND u.role = 'STAFF' AND u.is_active = TRUE "
                 + "AND EXISTS (SELECT 1 FROM staff s WHERE s.user_id = u.id)";
         return DatabaseHelper.inTransaction(connection -> {
-            if (!hasActiveAdminActor(connection, actorUserId)) return false;
-            try (PreparedStatement lock = connection.prepareStatement("SELECT id FROM users WHERE id IN (?, ?) ORDER BY id FOR UPDATE")) {
+            if (!hasActiveAdminActor(connection, actorUserId))
+                return false;
+            try (PreparedStatement lock = connection
+                    .prepareStatement("SELECT id FROM users WHERE id IN (?, ?) ORDER BY id FOR UPDATE")) {
                 lock.setInt(1, actorUserId);
                 lock.setInt(2, staffUserId);
                 try (ResultSet resultSet = lock.executeQuery()) {
                     int found = 0;
-                    while (resultSet.next()) found++;
-                    if (found != 2) return false;
+                    while (resultSet.next())
+                        found++;
+                    if (found != 2)
+                        return false;
                 }
             }
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -454,7 +536,9 @@ public class StaffDao implements CrudService<Staff> {
         });
     }
 
-    /** Demotes an active ADMIN to STAFF unless it is the last active administrator. */
+    /**
+     * Demotes an active ADMIN to STAFF unless it is the last active administrator.
+     */
     public boolean demoteAdminByAdmin(int actorUserId, int adminUserId) {
         requireId(actorUserId, "acting user");
         requireId(adminUserId, "admin user");
@@ -463,21 +547,27 @@ public class StaffDao implements CrudService<Staff> {
                 + "WHERE u.id = ? AND u.role = 'ADMIN' AND u.is_active = TRUE "
                 + "AND EXISTS (SELECT 1 FROM staff s WHERE s.user_id = u.id)";
         return DatabaseHelper.inTransaction(connection -> {
-            if (!hasActiveAdminActor(connection, actorUserId)) return false;
-            try (PreparedStatement lock = connection.prepareStatement("SELECT id FROM users WHERE id IN (?, ?) ORDER BY id FOR UPDATE")) {
+            if (!hasActiveAdminActor(connection, actorUserId))
+                return false;
+            try (PreparedStatement lock = connection
+                    .prepareStatement("SELECT id FROM users WHERE id IN (?, ?) ORDER BY id FOR UPDATE")) {
                 lock.setInt(1, actorUserId);
                 lock.setInt(2, adminUserId);
                 try (ResultSet resultSet = lock.executeQuery()) {
                     int found = 0;
-                    while (resultSet.next()) found++;
-                    if (found != 2) return false;
+                    while (resultSet.next())
+                        found++;
+                    if (found != 2)
+                        return false;
                 }
             }
             try (PreparedStatement statement = connection.prepareStatement(countSql);
-                 ResultSet resultSet = statement.executeQuery()) {
-                if (!resultSet.next()) return false;
+                    ResultSet resultSet = statement.executeQuery()) {
+                if (!resultSet.next())
+                    return false;
                 int activeAdmins = resultSet.getInt(1);
-                if (activeAdmins <= 1) return false;
+                if (activeAdmins <= 1)
+                    return false;
             }
             try (PreparedStatement statement = connection.prepareStatement(demoteSql)) {
                 statement.setInt(1, adminUserId);

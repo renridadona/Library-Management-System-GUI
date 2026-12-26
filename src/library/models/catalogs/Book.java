@@ -77,9 +77,18 @@ public class Book {
     public void setCopies(List<BookCopy> copies) {
         this.copies = copies;
     }
-    
-    @Override public String toString(){
-        return id+ " | " + title + " | " + author + " | " + publicationYear;
+
+    /**
+     * Returns the number of copies loaded for this book; no count is stored
+     * separately.
+     */
+    public int getCopyCount() {
+        return copies == null ? 0 : copies.size();
+    }
+
+    @Override
+    public String toString() {
+        return id + " | " + title + " | " + author + " | " + publicationYear;
     }
 
     public String getAuthor() {

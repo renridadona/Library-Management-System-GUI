@@ -603,6 +603,15 @@ public final class MainMenu {
                         Integer.toString(book.getCategoryId()), valueOrDash(book.getIsbn()),
                         display(valueOrDash(book.getDescription()), 36) }),
                 "Book not found.");
+        List<BookCopy> copies = book.getCopies() == null ? List.of() : book.getCopies();
+        System.out.println("Copies: " + book.getCopyCount());
+        List<String[]> copyRows = new ArrayList<>();
+        for (BookCopy copy : copies) {
+            copyRows.add(new String[] { Integer.toString(copy.getId()), display(copy.getBarcode(), 28),
+                    copy.getStatus() == null ? "-" : copy.getStatus().toString() });
+        }
+        printTable("BOOK COPY BARCODES", new String[] { "Copy ID", "Barcode", "Status" }, copyRows,
+                "No copies found for this book.");
     }
 
     private void printCategory(Category category) {
@@ -614,6 +623,16 @@ public final class MainMenu {
                 singleRow(new String[] { Integer.toString(category.getId()), display(category.getName(), 32),
                         display(valueOrDash(category.getDescription()), 48) }),
                 "Category not found.");
+        List<String[]> bookRows = new ArrayList<>();
+        if (category.getBooks() != null) {
+            for (Book book : category.getBooks()) {
+                bookRows.add(new String[] { Integer.toString(book.getId()), display(book.getTitle(), 48),
+                        display(book.getAuthor(), 36), Integer.toString(book.getPublicationYear()),
+                        valueOrDash(book.getIsbn()) });
+            }
+        }
+        printTable("BOOKS IN CATEGORY", new String[] { "Book ID", "Title", "Author", "Year", "ISBN" },
+                bookRows, "No books found in this category.");
     }
 
     private void printCopy(BookCopy copy) {

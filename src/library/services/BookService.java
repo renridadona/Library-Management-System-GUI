@@ -2,13 +2,16 @@ package library.services;
 
 import java.util.List;
 
+import library.daos.BookCopyDao;
 import library.daos.BookDao;
 import library.daos.CategoryDao;
 import library.daos.UserDao;
 import library.exceptions.LibraryException;
 import library.models.catalogs.Book;
 
-/** Book catalog use cases. Reads are open; mutations require active staff/admin. */
+/**
+ * Book catalog use cases. Reads are open; mutations require active staff/admin.
+ */
 public final class BookService {
 
     private static final int MAX_TITLE_LENGTH = 300;
@@ -17,18 +20,24 @@ public final class BookService {
     private static final int MAX_DESCRIPTION_LENGTH = 50_000;
 
     private final BookDao bookDao;
+    private final BookCopyDao bookCopyDao;
     private final CategoryDao categoryDao;
     private final UserDao userDao;
 
     public BookService() {
-        this(new BookDao(), new CategoryDao(), new UserDao());
+        this(new BookDao(), new CategoryDao(), new UserDao(), new BookCopyDao());
     }
 
     public BookService(BookDao bookDao, CategoryDao categoryDao, UserDao userDao) {
-        if (bookDao == null || categoryDao == null || userDao == null) {
-            throw new IllegalArgumentException("BookDao, CategoryDao, and UserDao are required.");
+        this(bookDao, categoryDao, userDao, new BookCopyDao());
+    }
+
+    public BookService(BookDao bookDao, CategoryDao categoryDao, UserDao userDao, BookCopyDao bookCopyDao) {
+        if (bookDao == null || categoryDao == null || userDao == null || bookCopyDao == null) {
+            throw new IllegalArgumentException("BookDao, CategoryDao, UserDao, and BookCopyDao are required.");
         }
         this.bookDao = bookDao;
+        this.bookCopyDao = bookCopyDao;
         this.categoryDao = categoryDao;
         this.userDao = userDao;
     }
@@ -44,7 +53,11 @@ public final class BookService {
     public Book findById(int bookId) throws LibraryException {
         requireId(bookId, "Book id");
         try {
-            return bookDao.findById(bookId);
+            Book book = bookDao.findById(bookId);
+            if (book != null) {
+                book.setCopies(bookCopyDao.listByBookId(bookId));
+            }
+            return book;
         } catch (IllegalStateException exception) {
             throw new LibraryException("Book could not be loaded.", exception);
         }
@@ -81,7 +94,9 @@ public final class BookService {
         }
     }
 
-    /** Deletes only when the database confirms that no copies reference the book. */
+    /**
+     * Deletes only when the database confirms that no copies reference the book.
+     */
     public void deleteBook(int actorUserId, int bookId) throws LibraryException {
         CatalogAuthorization.requireStaffOrAdmin(userDao, actorUserId);
         requireId(bookId, "Book id");
@@ -105,8 +120,10 @@ public final class BookService {
     }
 
     private Book normalize(Book book, boolean requireExistingId) throws LibraryException {
-        if (book == null) throw new LibraryException("Book details are required.");
-        if (requireExistingId) requireId(book.getId(), "Book id");
+        if (book == null)
+            throw new LibraryException("Book details are required.");
+        if (requireExistingId)
+            requireId(book.getId(), "Book id");
         requireId(book.getCategoryId(), "Category id");
 
         String title = requiredText("Title", book.getTitle(), MAX_TITLE_LENGTH);
@@ -131,25 +148,30 @@ public final class BookService {
 
     private String requiredText(String field, String value, int maxLength) throws LibraryException {
         String cleaned = value == null ? "" : value.trim();
-        if (cleaned.isEmpty()) throw new LibraryException(field + " is required.");
+        if (cleaned.isEmpty())
+            throw new LibraryException(field + " is required.");
         if (cleaned.length() > maxLength) {
             throw new LibraryException(field + " must be at most " + maxLength + " characters.");
         }
-        if (cleaned.indexOf('\0') >= 0) throw new LibraryException(field + " cannot contain NUL characters.");
+        if (cleaned.indexOf('\0') >= 0)
+            throw new LibraryException(field + " cannot contain NUL characters.");
         return cleaned;
     }
 
     private String optionalText(String field, String value, int maxLength) throws LibraryException {
-        if (value == null || value.isBlank()) return null;
+        if (value == null || value.isBlank())
+            return null;
         String cleaned = value.trim();
         if (cleaned.length() > maxLength) {
             throw new LibraryException(field + " must be at most " + maxLength + " characters.");
         }
-        if (cleaned.indexOf('\0') >= 0) throw new LibraryException(field + " cannot contain NUL characters.");
+        if (cleaned.indexOf('\0') >= 0)
+            throw new LibraryException(field + " cannot contain NUL characters.");
         return cleaned;
     }
 
     private void requireId(int id, String label) throws LibraryException {
-        if (id <= 0) throw new LibraryException(label + " must be a positive number.");
+        if (id <= 0)
+            throw new LibraryException(label + " must be a positive number.");
     }
 }
