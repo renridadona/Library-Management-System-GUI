@@ -16,12 +16,14 @@ import library.utils.DatabaseHelper;
 /** JDBC persistence for books. */
 public class BookDao implements CrudService<Book> {
 
-    private static final String SELECT_COLUMNS =
-            "id, title, isbn, description, category_id, publication_year, author";
+        private static final String SELECT_COLUMNS =
+            "b.id, b.title, b.isbn, b.description, b.category_id, b.publication_year, b.author, "
+                + "c.name AS category_name";
+        private static final String FROM_JOINED = " FROM books b JOIN categories c ON c.id = b.category_id";
 
     @Override
     public Book findById(int id) {
-        String sql = "SELECT " + SELECT_COLUMNS + " FROM books WHERE id = ?";
+        String sql = "SELECT " + SELECT_COLUMNS + FROM_JOINED + " WHERE b.id = ?";
 
         try (Connection connection = DatabaseConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -37,7 +39,7 @@ public class BookDao implements CrudService<Book> {
 
     @Override
     public List<Book> listAll() {
-        String sql = "SELECT " + SELECT_COLUMNS + " FROM books ORDER BY id";
+        String sql = "SELECT " + SELECT_COLUMNS + FROM_JOINED + " ORDER BY b.id";
         List<Book> books = new ArrayList<>();
 
         try (Connection connection = DatabaseConnection.getConnection();
@@ -49,6 +51,28 @@ public class BookDao implements CrudService<Book> {
             return books;
         } catch (SQLException exception) {
             throw new IllegalStateException("Failed to list books.", exception);
+        }
+    }
+
+    /** Searches book titles and authors using a case-insensitive partial match. */
+    public List<Book> findByNameOrAuthor(String query) {
+        String sql = "SELECT " + SELECT_COLUMNS + FROM_JOINED
+                + " WHERE b.title ILIKE ? OR b.author ILIKE ? ORDER BY b.title, b.id";
+        List<Book> books = new ArrayList<>();
+        String pattern = "%" + query.trim() + "%";
+
+        try (Connection connection = DatabaseConnection.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, pattern);
+            statement.setString(2, pattern);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    books.add(mapBook(resultSet));
+                }
+            }
+            return books;
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Failed to search books by title or author.", exception);
         }
     }
 
@@ -131,6 +155,7 @@ public class BookDao implements CrudService<Book> {
         book.setIsbn(resultSet.getString("isbn"));
         book.setDescription(resultSet.getString("description"));
         book.setCategoryId(resultSet.getInt("category_id"));
+        book.setCategoryName(resultSet.getString("category_name"));
         book.setPublicationYear(resultSet.getInt("publication_year"));
         book.setAuthor(resultSet.getString("author"));
         return book;

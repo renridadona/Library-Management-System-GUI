@@ -48,6 +48,27 @@ public class CategoryDao implements CrudService<Category> {
         }
     }
 
+    /** Finds a category by its complete name, ignoring letter case. */
+    public Category findByName(String name) {
+        String sql = "SELECT " + SELECT_COLUMNS + " FROM categories WHERE LOWER(name) = LOWER(?)";
+
+        try (Connection connection = DatabaseConnection.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, name.trim());
+            Category category;
+            try (ResultSet resultSet = statement.executeQuery()) {
+                if (!resultSet.next()) {
+                    return null;
+                }
+                category = mapCategory(resultSet);
+            }
+            category.setBooks(findBooksByCategoryId(connection, category.getId()));
+            return category;
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Failed to find category by name.", exception);
+        }
+    }
+
     @Override
     public List<Category> listAll() {
         String sql = "SELECT " + SELECT_COLUMNS + " FROM categories ORDER BY id";

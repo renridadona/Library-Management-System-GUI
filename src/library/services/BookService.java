@@ -63,6 +63,21 @@ public final class BookService {
         }
     }
 
+    public List<Book> findByNameOrAuthor(String query) throws LibraryException {
+        String normalized = query == null ? "" : query.trim();
+        if (normalized.isEmpty()) {
+            throw new LibraryException("Enter a book title or author to search.");
+        }
+        if (normalized.length() > Math.max(MAX_TITLE_LENGTH, MAX_AUTHOR_LENGTH)) {
+            throw new LibraryException("Book title or author search must be at most 300 characters.");
+        }
+        try {
+            return bookDao.findByNameOrAuthor(normalized);
+        } catch (IllegalStateException exception) {
+            throw new LibraryException("Books could not be searched by title or author.", exception);
+        }
+    }
+
     public Book createBook(int actorUserId, Book book) throws LibraryException {
         CatalogAuthorization.requireStaffOrAdmin(userDao, actorUserId);
         Book normalized = normalize(book, false);

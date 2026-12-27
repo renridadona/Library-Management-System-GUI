@@ -48,6 +48,21 @@ public final class CategoryService {
         }
     }
 
+    public Category findByName(String name) throws LibraryException {
+        String normalized = name == null ? "" : name.trim();
+        if (normalized.isEmpty()) {
+            throw new LibraryException("Category name is required.");
+        }
+        if (normalized.length() > MAX_NAME_LENGTH) {
+            throw new LibraryException("Category name must be at most " + MAX_NAME_LENGTH + " characters.");
+        }
+        try {
+            return categoryDao.findByName(normalized);
+        } catch (IllegalStateException exception) {
+            throw new LibraryException("Category could not be loaded by name.", exception);
+        }
+    }
+
     public Category createCategory(int actorUserId, Category category) throws LibraryException {
         CatalogAuthorization.requireStaffOrAdmin(userDao, actorUserId);
         Category normalized = normalize(category, false);

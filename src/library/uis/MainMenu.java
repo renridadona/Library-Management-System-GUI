@@ -152,18 +152,22 @@ public final class MainMenu {
                                 { "1", "Books" }, { "2", "Categories" }
                         });
                 case BOOKS -> printMenuSection("BOOKS", isStaff() ? new String[][] {
-                        { "1", "List books" }, { "2", "Find book by ID" }, { "3", "Add book" },
-                        { "4", "Update book" }, { "5", "Delete book" }
+                        { "1", "List books" }, { "2", "Find book by ID" },
+                        { "3", "Search by title / author" }, { "4", "Add book" },
+                        { "5", "Update book" }, { "6", "Delete book" }
                 }
                         : new String[][] {
-                                { "1", "List books" }, { "2", "Find book by ID" }
+                                { "1", "List books" }, { "2", "Find book by ID" },
+                                { "3", "Search by title / author" }
                         });
                 case CATEGORIES -> printMenuSection("CATEGORIES", isStaff() ? new String[][] {
-                        { "1", "List categories" }, { "2", "Find category by ID" }, { "3", "Add category" },
-                        { "4", "Update category" }, { "5", "Delete category" }
+                        { "1", "List categories" }, { "2", "Find category by ID" },
+                        { "3", "Find category by name" }, { "4", "Add category" },
+                        { "5", "Update category" }, { "6", "Delete category" }
                 }
                         : new String[][] {
-                                { "1", "List categories" }, { "2", "Find category by ID" }
+                                { "1", "List categories" }, { "2", "Find category by ID" },
+                                { "3", "Find category by name" }
                         });
                 case COPIES -> printMenuSection("COPIES", new String[][] {
                         { "1", "List copies" }, { "2", "Find copy by ID" }, { "3", "Add copy" },
@@ -312,15 +316,16 @@ public final class MainMenu {
         switch (choice) {
             case 1 -> listBooks();
             case 2 -> printBook(bookService.findById(readInt("Book ID", 1, Integer.MAX_VALUE)));
-            case 3 -> {
+            case 3 -> searchBooksByNameOrAuthor();
+            case 4 -> {
                 requireStaff();
                 addBook();
             }
-            case 4 -> {
+            case 5 -> {
                 requireStaff();
                 updateBook();
             }
-            case 5 -> {
+            case 6 -> {
                 requireStaff();
                 deleteBook();
             }
@@ -332,15 +337,16 @@ public final class MainMenu {
         switch (choice) {
             case 1 -> listCategories();
             case 2 -> printCategory(categoryService.findById(readInt("Category ID", 1, Integer.MAX_VALUE)));
-            case 3 -> {
+            case 3 -> printCategory(categoryService.findByName(readRequiredText("Category name", 150)));
+            case 4 -> {
                 requireStaff();
                 addCategory();
             }
-            case 4 -> {
+            case 5 -> {
                 requireStaff();
                 updateCategory();
             }
-            case 5 -> {
+            case 6 -> {
                 requireStaff();
                 deleteCategory();
             }
@@ -487,10 +493,23 @@ public final class MainMenu {
         for (Book book : books) {
             rows.add(new String[] { Integer.toString(book.getId()), display(book.getTitle(), 48),
                     display(book.getAuthor(), 36), Integer.toString(book.getPublicationYear()),
-                    Integer.toString(book.getCategoryId()), valueOrDash(book.getIsbn()) });
+                    display(book.getCategoryName(), 32), valueOrDash(book.getIsbn()) });
         }
         printTable("BOOKS", new String[] { "ID", "Title", "Author", "Year", "Category", "ISBN" },
                 rows, "No books found.");
+    }
+
+    private void searchBooksByNameOrAuthor() throws LibraryException {
+        String query = readRequiredText("Book title or author", 300);
+        List<Book> books = bookService.findByNameOrAuthor(query);
+        List<String[]> rows = new ArrayList<>();
+        for (Book book : books) {
+            rows.add(new String[] { Integer.toString(book.getId()), display(book.getTitle(), 48),
+                    display(book.getAuthor(), 36), Integer.toString(book.getPublicationYear()),
+                    display(book.getCategoryName(), 32), valueOrDash(book.getIsbn()) });
+        }
+        printTable("BOOK SEARCH RESULTS", new String[] { "ID", "Title", "Author", "Year", "Category", "ISBN" },
+                rows, "No books matched that title or author.");
     }
 
     private void listCategories() throws LibraryException {
@@ -558,7 +577,7 @@ public final class MainMenu {
         List<String[]> rows = new ArrayList<>();
         for (BookCopy copy : copies)
             rows.add(copyRow(copy));
-        printTable("BOOK COPIES", new String[] { "Copy ID", "Book ID", "Title", "Barcode", "Status" },
+        printTable("BOOK COPIES", new String[] { "Copy ID", "Book", "Barcode", "Status" },
                 rows, "No book copies found.");
     }
 
@@ -585,10 +604,9 @@ public final class MainMenu {
     private String[] copyRow(BookCopy copy) {
         return new String[] {
                 Integer.toString(copy.getId()),
-                Integer.toString(copy.getBookId()),
                 display(copy.getTitle(), 42),
                 display(copy.getBarcode(), 28),
-                copy.getStatus() == null ? "-" : copy.getStatus().toString()
+                copy.getDisplayStatus()
         };
     }
 
@@ -600,7 +618,7 @@ public final class MainMenu {
         printTable("BOOK", new String[] { "ID", "Title", "Author", "Year", "Category", "ISBN", "Description" },
                 singleRow(new String[] { Integer.toString(book.getId()), display(book.getTitle(), 36),
                         display(book.getAuthor(), 28), Integer.toString(book.getPublicationYear()),
-                        Integer.toString(book.getCategoryId()), valueOrDash(book.getIsbn()),
+                        display(book.getCategoryName(), 32), valueOrDash(book.getIsbn()),
                         display(valueOrDash(book.getDescription()), 36) }),
                 "Book not found.");
         List<BookCopy> copies = book.getCopies() == null ? List.of() : book.getCopies();
@@ -608,7 +626,7 @@ public final class MainMenu {
         List<String[]> copyRows = new ArrayList<>();
         for (BookCopy copy : copies) {
             copyRows.add(new String[] { Integer.toString(copy.getId()), display(copy.getBarcode(), 28),
-                    copy.getStatus() == null ? "-" : copy.getStatus().toString() });
+                    copy.getDisplayStatus() });
         }
         printTable("BOOK COPY BARCODES", new String[] { "Copy ID", "Barcode", "Status" }, copyRows,
                 "No copies found for this book.");
@@ -640,7 +658,7 @@ public final class MainMenu {
             System.out.println("Book copy not found.");
             return;
         }
-        printTable("BOOK COPY", new String[] { "Copy ID", "Book ID", "Title", "Barcode", "Status" },
+        printTable("BOOK COPY", new String[] { "Copy ID", "Book", "Barcode", "Status" },
                 singleRow(copyRow(copy)), "Book copy not found.");
     }
 
@@ -652,7 +670,7 @@ public final class MainMenu {
             rows.add(new String[] { Integer.toString(member.getId()), display(member.getMembershipNumber(), 20),
                     member.getJoinedAt() == null ? "-" : member.getJoinedAt().toString(),
                     member.getStatus() == null ? "-" : member.getStatus().toString(),
-                    Integer.toString(member.getMaxActiveLoans()), Integer.toString(member.getUserId()), fullName(user),
+                    Integer.toString(member.getMaxActiveLoans()), fullName(user),
                     display(user == null ? null : user.getEmail(), 34),
                     display(user == null ? null : user.getPhone(), 18),
                     user == null || user.getGender() == null ? "-" : user.getGender().toString(),
@@ -660,7 +678,7 @@ public final class MainMenu {
                     user == null ? "-" : user.isActive() ? "Active" : "Inactive" });
         }
         printTable("MEMBERS", new String[] { "Member ID", "Membership #", "Joined", "Status", "Loan limit",
-                "User ID", "Name", "Email", "Phone", "Gender", "Role", "Account" }, rows, "No members found.");
+                "Name", "Email", "Phone", "Gender", "Role", "Account" }, rows, "No members found.");
     }
 
     private void listStaff() throws LibraryException {
@@ -672,7 +690,7 @@ public final class MainMenu {
                     staff.getHiredAt() == null ? "-" : staff.getHiredAt().toString(),
                     display(valueOrDash(staff.getPosition()), 24),
                     staff.getSalary() == null ? "-" : staff.getSalary().toPlainString(),
-                    Integer.toString(staff.getMaxActiveLoans()), Integer.toString(staff.getUserId()), fullName(user),
+                    Integer.toString(staff.getMaxActiveLoans()), fullName(user),
                     display(user == null ? null : user.getEmail(), 34),
                     display(user == null ? null : user.getPhone(), 18),
                     user == null || user.getGender() == null ? "-" : user.getGender().toString(),
@@ -680,7 +698,7 @@ public final class MainMenu {
                     user == null ? "-" : user.isActive() ? "Active" : "Inactive" });
         }
         printTable("STAFF", new String[] { "Staff ID", "Hired at", "Position", "Salary", "Loan limit",
-                "User ID", "Name", "Email", "Phone", "Gender", "Role", "Account" }, rows,
+                "Name", "Email", "Phone", "Gender", "Role", "Account" }, rows,
                 "No staff profiles found.");
     }
 
@@ -695,11 +713,11 @@ public final class MainMenu {
         }
         User user = member.getUser();
         printTable("MEMBER", new String[] { "Member ID", "Membership #", "Joined", "Status", "Loan limit",
-                "User ID", "Name", "Email", "Phone", "Gender", "Role", "Account" },
+                "Name", "Email", "Phone", "Gender", "Role", "Account" },
                 singleRow(new String[] { Integer.toString(member.getId()), display(member.getMembershipNumber(), 20),
                         member.getJoinedAt() == null ? "-" : member.getJoinedAt().toString(),
                         member.getStatus() == null ? "-" : member.getStatus().toString(),
-                        Integer.toString(member.getMaxActiveLoans()), Integer.toString(member.getUserId()),
+                        Integer.toString(member.getMaxActiveLoans()),
                         fullName(user), display(user == null ? null : user.getEmail(), 34),
                         display(user == null ? null : user.getPhone(), 18),
                         user == null || user.getGender() == null ? "-" : user.getGender().toString(),
@@ -715,12 +733,12 @@ public final class MainMenu {
         }
         User user = staff.getUser();
         printTable("STAFF", new String[] { "Staff ID", "Hired at", "Position", "Salary", "Loan limit",
-                "User ID", "Name", "Email", "Phone", "Gender", "Role", "Account" },
+                "Name", "Email", "Phone", "Gender", "Role", "Account" },
                 singleRow(new String[] { Integer.toString(staff.getId()),
                         staff.getHiredAt() == null ? "-" : staff.getHiredAt().toString(),
                         display(valueOrDash(staff.getPosition()), 24),
                         staff.getSalary() == null ? "-" : staff.getSalary().toPlainString(),
-                        Integer.toString(staff.getMaxActiveLoans()), Integer.toString(staff.getUserId()),
+                        Integer.toString(staff.getMaxActiveLoans()),
                         fullName(user), display(user == null ? null : user.getEmail(), 34),
                         display(user == null ? null : user.getPhone(), 18),
                         user == null || user.getGender() == null ? "-" : user.getGender().toString(),
@@ -748,9 +766,11 @@ public final class MainMenu {
             System.out.println("Loan not found.");
             return;
         }
-        printTable("LOAN", new String[] { "ID", "Copy", "Borrower", "Staff", "Loaned", "Due", "Returned", "Fine/day" },
-                singleRow(new String[] { Integer.toString(loan.getId()), Integer.toString(loan.getBookCopyId()),
-                        Integer.toString(loan.getBorrowerId()), Integer.toString(loan.getLoanedByStaffId()),
+        printTable("LOAN", new String[] { "ID", "Book / barcode", "Borrower", "Loaned by", "Received by",
+                "Loaned", "Due", "Returned", "Fine/day" },
+                singleRow(new String[] { Integer.toString(loan.getId()), display(loan.getBookCopyDisplayName(), 42),
+                        display(loan.getBorrowerName(), 30), display(loan.getLoanedByStaffName(), 30),
+                        display(loan.getReceivedByStaffName(), 30),
                         loan.getLoanedAt() == null ? "-" : loan.getLoanedAt().toString(),
                         loan.getDueAt() == null ? "-" : loan.getDueAt().toString(),
                         loan.getReturnedAt() == null ? "Active" : loan.getReturnedAt().toString(),
@@ -763,15 +783,15 @@ public final class MainMenu {
         List<FineAdjustment> adjustments = fineService.getAdjustmentHistory(currentUser.getId(), fineId);
         List<String[]> rows = new ArrayList<>();
         for (FineAdjustment adjustment : adjustments) {
-            rows.add(new String[] { Integer.toString(adjustment.getId()), Integer.toString(adjustment.getFineId()),
+            rows.add(new String[] { Integer.toString(adjustment.getId()), display(adjustment.getFineDisplayName(), 42),
                     "$" + adjustment.getPreviousAmount().toPlainString(),
                     "$" + adjustment.getNewAmount().toPlainString(),
-                    Integer.toString(adjustment.getAdjustedByStaffId()),
+                    display(adjustment.getAdjustedByStaffName(), 30),
                     adjustment.getAdjustedAt() == null ? "-" : adjustment.getAdjustedAt().toString(),
                     display(adjustment.getReason(), 48) });
         }
         printTable("FINE ADJUSTMENT HISTORY",
-                new String[] { "ID", "Fine", "Previous", "New amount", "Staff", "Adjusted at", "Reason" },
+                new String[] { "ID", "Fine / loan", "Previous", "New amount", "Staff", "Adjusted at", "Reason" },
                 rows, "No adjustments found for this fine.");
     }
 
@@ -1081,11 +1101,17 @@ public final class MainMenu {
         List<Loan> loans = loanService.listAll();
         List<String[]> rows = new ArrayList<>();
         for (Loan loan : loans) {
-            rows.add(new String[] { Integer.toString(loan.getId()), Integer.toString(loan.getBookCopyId()),
-                    Integer.toString(loan.getBorrowerId()), loan.getDueAt().toString(),
-                    loan.getReturnedAt() == null ? "Active" : loan.getReturnedAt().toString() });
+            rows.add(new String[] { Integer.toString(loan.getId()), display(loan.getBookCopyDisplayName(), 42),
+                    display(loan.getBorrowerName(), 30), display(loan.getLoanedByStaffName(), 30),
+                    display(loan.getReceivedByStaffName(), 30),
+                    loan.getLoanedAt() == null ? "-" : loan.getLoanedAt().toString(),
+                    loan.getDueAt() == null ? "-" : loan.getDueAt().toString(),
+                    loan.getReturnedAt() == null ? "Active" : loan.getReturnedAt().toString(),
+                    loan.getFineRatePerDay() == null ? "-" : "$" + loan.getFineRatePerDay().toPlainString() });
         }
-        printTable("LOANS", new String[] { "ID", "Copy", "Borrower", "Due", "Returned" }, rows, "No loans found.");
+        printTable("LOAN", new String[] { "ID", "Book / barcode", "Borrower", "Loaned by", "Received by",
+                "Loaned", "Due", "Returned", "Fine/day" }, rows,
+                "No loans found.");
     }
 
     private void scanAllFines() throws LibraryException {
@@ -1139,14 +1165,15 @@ public final class MainMenu {
     private void printFines(List<Fine> fines) {
         List<String[]> rows = new ArrayList<>();
         for (Fine fine : fines) {
-            rows.add(new String[] { Integer.toString(fine.getId()), Integer.toString(fine.getLoanId()),
+            rows.add(new String[] { Integer.toString(fine.getId()), display(fine.getLoanDisplayName(), 58),
                     Long.toString(fine.getDaysOverdue()), "$" + fine.getAmount().toPlainString(),
                     fine.getStatus().toString(), fine.getPaymentMethod() == null
                             ? "Unpaid"
-                            : fine.getPaymentMethod().toString() });
+                            : fine.getPaymentMethod().toString(),
+                    display(fine.getPaidByStaffName(), 30) });
         }
-        printTable("FINES", new String[] { "ID", "Loan", "Overdue days", "Amount", "Status", "Payment" },
-                rows, "No fines found.");
+        printTable("FINES", new String[] { "ID", "Loan / book / borrower", "Overdue days", "Amount", "Status",
+                "Payment", "Paid by" }, rows, "No fines found.");
     }
 
     private void printFine(Fine fine) {
@@ -1350,7 +1377,7 @@ public final class MainMenu {
                                 || (isStaff() && choice >= 3 && choice <= 5)
                                 || (isAdmin() && choice == 6);
                 case CATALOG -> choice >= 1 && choice <= (isStaff() ? 3 : 2);
-                case BOOKS, CATEGORIES -> choice >= 1 && choice <= (isStaff() ? 5 : 2);
+                case BOOKS, CATEGORIES -> choice >= 1 && choice <= (isStaff() ? 6 : 3);
                 case COPIES -> isStaff() && choice >= 1 && choice <= 6;
                 case PEOPLE -> isStaff() && choice >= 1 && choice <= 2;
                 case MEMBERS -> isStaff() && choice >= 1 && choice <= 6;

@@ -2,40 +2,24 @@ package library.models.loans;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.List;
-
-import library.models.catalogs.BookCopy;
-import library.models.users.Staff;
-import library.models.users.User;
 
 public class Loan {
     private int id;
     private int bookCopyId;
-    private BookCopy bookCopy;
-    
+    private String bookCopyDisplayName;
     private int borrowerId;
-    private User borrower;
+    private String borrowerName;
 
     private int loanedByStaffId;
-    private Staff loanedByStaff;
+    private String loanedByStaffName;
 
     private Integer receivedByStaffId;
-    private Staff receivedByStaff;
+    private String receivedByStaffName;
 
     private LocalDateTime loanedAt;
     private LocalDateTime dueAt;
     private LocalDateTime returnedAt;
     private BigDecimal fineRatePerDay;
-
-    private List<Fine> fines;
-
-    public List<Fine> getFines() {
-        return fines;
-    }
-
-    public void setFines(List<Fine> fines) {
-        this.fines = fines;
-    }
 
     public int getId() {
         return id;
@@ -53,12 +37,12 @@ public class Loan {
         this.bookCopyId = bookCopyId;
     }
 
-    public BookCopy getBookCopy() {
-        return bookCopy;
+    public String getBookCopyDisplayName() {
+        return bookCopyDisplayName;
     }
 
-    public void setBookCopy(BookCopy bookCopy) {
-        this.bookCopy = bookCopy;
+    public void setBookCopyDisplayName(String bookCopyDisplayName) {
+        this.bookCopyDisplayName = bookCopyDisplayName;
     }
 
     public int getBorrowerId() {
@@ -69,12 +53,12 @@ public class Loan {
         this.borrowerId = borrowerId;
     }
 
-    public User getBorrower() {
-        return borrower;
+    public String getBorrowerName() {
+        return borrowerName;
     }
 
-    public void setBorrower(User borrower) {
-        this.borrower = borrower;
+    public void setBorrowerName(String borrowerName) {
+        this.borrowerName = borrowerName;
     }
 
     public int getLoanedByStaffId() {
@@ -85,12 +69,12 @@ public class Loan {
         this.loanedByStaffId = loanedByStaffId;
     }
 
-    public Staff getLoanedByStaff() {
-        return loanedByStaff;
+    public String getLoanedByStaffName() {
+        return loanedByStaffName;
     }
 
-    public void setLoanedByStaff(Staff loanedByStaff) {
-        this.loanedByStaff = loanedByStaff;
+    public void setLoanedByStaffName(String loanedByStaffName) {
+        this.loanedByStaffName = loanedByStaffName;
     }
 
     public Integer getReceivedByStaffId() {
@@ -101,12 +85,12 @@ public class Loan {
         this.receivedByStaffId = receivedByStaffId;
     }
 
-    public Staff getReceivedByStaff() {
-        return receivedByStaff;
+    public String getReceivedByStaffName() {
+        return receivedByStaffName;
     }
 
-    public void setReceivedByStaff(Staff receivedByStaff) {
-        this.receivedByStaff = receivedByStaff;
+    public void setReceivedByStaffName(String receivedByStaffName) {
+        this.receivedByStaffName = receivedByStaffName;
     }
 
     public LocalDateTime getLoanedAt() {

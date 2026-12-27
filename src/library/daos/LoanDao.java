@@ -30,11 +30,21 @@ import library.utils.DatabaseHelper;
  */
 public class LoanDao {
 
-    private static final String SELECT_COLUMNS = "id, book_copy_id, borrower_id, "
-            + "loaned_by_staff_id, received_by_staff_id, loaned_at, due_at, returned_at, fine_rate_per_day";
+        private static final String SELECT_COLUMNS = "l.id, l.book_copy_id, l.borrower_id, "
+            + "l.loaned_by_staff_id, l.received_by_staff_id, l.loaned_at, l.due_at, l.returned_at, "
+            + "l.fine_rate_per_day, CONCAT(b.title, ' / ', bc.barcode) AS copy_display_name, "
+            + "CONCAT(bu.first_name, ' ', bu.last_name) AS borrower_name, "
+            + "CONCAT(lu.first_name, ' ', lu.last_name) AS loaned_by_staff_name, "
+            + "CASE WHEN rs.id IS NULL THEN NULL ELSE CONCAT(ru.first_name, ' ', ru.last_name) END "
+            + "AS received_by_staff_name";
+        private static final String FROM_JOINED = " FROM loans l JOIN book_copies bc ON bc.id = l.book_copy_id "
+            + "JOIN books b ON b.id = bc.book_id JOIN users bu ON bu.id = l.borrower_id "
+            + "JOIN staff ls ON ls.id = l.loaned_by_staff_id JOIN users lu ON lu.id = ls.user_id "
+            + "LEFT JOIN staff rs ON rs.id = l.received_by_staff_id "
+            + "LEFT JOIN users ru ON ru.id = rs.user_id";
 
     public Loan findById(int id) {
-        String sql = "SELECT " + SELECT_COLUMNS + " FROM loans WHERE id = ?";
+        String sql = "SELECT " + SELECT_COLUMNS + FROM_JOINED + " WHERE l.id = ?";
 
         try (Connection connection = DatabaseConnection.getConnection();
                 PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -49,7 +59,7 @@ public class LoanDao {
     }
 
     public List<Loan> listAll() {
-        String sql = "SELECT " + SELECT_COLUMNS + " FROM loans ORDER BY id";
+        String sql = "SELECT " + SELECT_COLUMNS + FROM_JOINED + " ORDER BY l.id";
         List<Loan> loans = new ArrayList<>();
 
         try (Connection connection = DatabaseConnection.getConnection();
@@ -327,6 +337,10 @@ public class LoanDao {
         loan.setDueAt(toLocalDateTime(resultSet.getTimestamp("due_at")));
         loan.setReturnedAt(toLocalDateTime(resultSet.getTimestamp("returned_at")));
         loan.setFineRatePerDay(resultSet.getBigDecimal("fine_rate_per_day"));
+        loan.setBookCopyDisplayName(resultSet.getString("copy_display_name"));
+        loan.setBorrowerName(resultSet.getString("borrower_name"));
+        loan.setLoanedByStaffName(resultSet.getString("loaned_by_staff_name"));
+        loan.setReceivedByStaffName(resultSet.getString("received_by_staff_name"));
         return loan;
     }
 

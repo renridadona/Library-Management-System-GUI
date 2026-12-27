@@ -1,16 +1,12 @@
 package library.models.catalogs;
 
-import java.util.List;
-
-import library.models.loans.Loan;
-
 public class BookCopy {
     private int id;
     private int bookId;
     private String title; // Fetch title from book table in place of Book object, just saves resources
     private String barcode;
     private CopyStatus status = CopyStatus.INCIRCULATION;
-    private List<Loan> loans;
+    private boolean hasActiveLoan;
 
     public int getId() {
         return id;
@@ -52,11 +48,26 @@ public class BookCopy {
         this.status = status;
     }
 
-    public List<Loan> getLoans() {
-        return loans;
+    public boolean hasActiveLoan() {
+        return hasActiveLoan;
     }
 
-    public void setLoans(List<Loan> loans) {
-        this.loans = loans;
+    public void setHasActiveLoan(boolean hasActiveLoan) {
+        this.hasActiveLoan = hasActiveLoan;
     }
+
+    /**
+     * Returns an application-only availability label without changing persisted
+     * copy status.
+     */
+    public String getDisplayStatus() {
+        if (status == null) {
+            return "-";
+        }
+        if (status == CopyStatus.INCIRCULATION) {
+            return hasActiveLoan ? "BORROWED" : "AVAILABLE";
+        }
+        return status.name();
+    }
+
 }

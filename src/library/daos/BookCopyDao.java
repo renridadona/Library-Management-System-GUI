@@ -17,7 +17,9 @@ import library.utils.DatabaseHelper;
 /** JDBC persistence for physical book copies. */
 public class BookCopyDao implements CrudService<BookCopy> {
 
-    private static final String SELECT_COLUMNS = "c.id, c.book_id, c.barcode, c.status, b.title";
+    private static final String SELECT_COLUMNS = "c.id, c.book_id, c.barcode, c.status, b.title, "
+            + "EXISTS (SELECT 1 FROM loans l WHERE l.book_copy_id = c.id AND l.returned_at IS NULL) "
+            + "AS has_active_loan";
 
     private static final String FROM_JOINED = " FROM book_copies c JOIN books b ON b.id = c.book_id";
 
@@ -190,6 +192,7 @@ public class BookCopyDao implements CrudService<BookCopy> {
         bookCopy.setBarcode(resultSet.getString("barcode"));
         bookCopy.setStatus(CopyStatus.valueOf(resultSet.getString("status")));
         bookCopy.setTitle(resultSet.getString("title"));
+        bookCopy.setHasActiveLoan(resultSet.getBoolean("has_active_loan"));
         return bookCopy;
     }
 

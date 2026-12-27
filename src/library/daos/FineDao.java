@@ -16,22 +16,27 @@ import library.interfaces.CrudService;
 import library.models.loans.Fine;
 import library.models.loans.FineAdjustment;
 import library.models.loans.FineStatus;
-import library.models.loans.Loan;
 import library.models.loans.PaymentMethod;
-import library.models.users.Staff;
 import library.utils.DatabaseConnection;
 import library.utils.DatabaseHelper;
 
 /** JDBC persistence and payment recording for fines. */
 public class FineDao implements CrudService<Fine> {
 
-    private static final String SELECT_COLUMNS = "id, loan_id, days_overdue, amount, issued_at, "
-            + "paid_at, status, paid_by_staff_id, fine_rate, payment_method";
+    private static final String SELECT_COLUMNS = "f.id, f.loan_id, f.days_overdue, f.amount, f.issued_at, "
+            + "f.paid_at, f.status, f.paid_by_staff_id, f.fine_rate, f.payment_method, "
+            + "CONCAT(b.title, ' / ', bc.barcode, ' — ', bu.first_name, ' ', bu.last_name) "
+            + "AS loan_display_name, CASE WHEN ps.id IS NULL THEN NULL "
+            + "ELSE CONCAT(pu.first_name, ' ', pu.last_name) END AS paid_by_staff_name";
+    private static final String FROM_JOINED = " FROM fines f JOIN loans l ON l.id = f.loan_id "
+            + "JOIN book_copies bc ON bc.id = l.book_copy_id JOIN books b ON b.id = bc.book_id "
+            + "JOIN users bu ON bu.id = l.borrower_id LEFT JOIN staff ps ON ps.id = f.paid_by_staff_id "
+            + "LEFT JOIN users pu ON pu.id = ps.user_id";
 
     @Override
     public Fine findById(int id) {
         requireId(id, "fine");
-        String sql = "SELECT " + SELECT_COLUMNS + " FROM fines WHERE id = ?";
+        String sql = "SELECT " + SELECT_COLUMNS + FROM_JOINED + " WHERE f.id = ?";
 
         try (Connection connection = DatabaseConnection.getConnection();
                 PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -47,7 +52,7 @@ public class FineDao implements CrudService<Fine> {
     /** Lists all fines associated with a loan. */
     public List<Fine> findByLoanId(int loanId) {
         requireId(loanId, "loan");
-        String sql = "SELECT " + SELECT_COLUMNS + " FROM fines WHERE loan_id = ? ORDER BY id";
+        String sql = "SELECT " + SELECT_COLUMNS + FROM_JOINED + " WHERE f.loan_id = ? ORDER BY f.id";
         List<Fine> fines = new ArrayList<>();
 
         try (Connection connection = DatabaseConnection.getConnection();
@@ -66,7 +71,7 @@ public class FineDao implements CrudService<Fine> {
 
     @Override
     public List<Fine> listAll() {
-        String sql = "SELECT " + SELECT_COLUMNS + " FROM fines ORDER BY id";
+        String sql = "SELECT " + SELECT_COLUMNS + FROM_JOINED + " ORDER BY f.id";
         List<Fine> fines = new ArrayList<>();
 
         try (Connection connection = DatabaseConnection.getConnection();
@@ -189,8 +194,15 @@ public class FineDao implements CrudService<Fine> {
 
     public List<FineAdjustment> findAdjustmentsByFineId(int fineId) {
         requireId(fineId, "fine");
-        String sql = "SELECT id, fine_id, previous_amount, new_amount, adjusted_by_staff_id, adjusted_at, reason "
-                + "FROM fine_adjustments WHERE fine_id = ? ORDER BY id";
+        String sql = "SELECT fa.id, fa.fine_id, fa.previous_amount, fa.new_amount, fa.adjusted_by_staff_id, "
+                + "fa.adjusted_at, fa.reason, CONCAT(b.title, ' / ', bc.barcode, ' — ', "
+                + "bu.first_name, ' ', bu.last_name) AS fine_display_name, "
+                + "CONCAT(au.first_name, ' ', au.last_name) AS adjusted_by_staff_name "
+                + "FROM fine_adjustments fa JOIN fines f ON f.id = fa.fine_id "
+                + "JOIN loans l ON l.id = f.loan_id JOIN book_copies bc ON bc.id = l.book_copy_id "
+                + "JOIN books b ON b.id = bc.book_id JOIN users bu ON bu.id = l.borrower_id "
+                + "JOIN staff ast ON ast.id = fa.adjusted_by_staff_id JOIN users au ON au.id = ast.user_id "
+                + "WHERE fa.fine_id = ? ORDER BY fa.id";
         List<FineAdjustment> adjustments = new ArrayList<>();
         try (Connection connection = DatabaseConnection.getConnection();
                 PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -258,19 +270,12 @@ public class FineDao implements CrudService<Fine> {
         fine.setPaidAt(toLocalDateTime(resultSet.getTimestamp("paid_at")));
         fine.setStatus(FineStatus.valueOf(resultSet.getString("status")));
         int paidByStaffId = resultSet.getInt("paid_by_staff_id");
-        if (!resultSet.wasNull()) {
-            fine.setPaidByStaffId(paidByStaffId);
-            Staff staff = new Staff();
-            staff.setId(paidByStaffId);
-            fine.setPaidByStaff(staff);
-        }
+        fine.setPaidByStaffId(resultSet.wasNull() ? null : paidByStaffId);
         fine.setFineRate(resultSet.getBigDecimal("fine_rate"));
         String paymentMethod = resultSet.getString("payment_method");
         fine.setPaymentMethod(paymentMethod == null ? null : PaymentMethod.valueOf(paymentMethod));
-
-        Loan loan = new Loan();
-        loan.setId(fine.getLoanId());
-        fine.setLoan(loan);
+        fine.setLoanDisplayName(resultSet.getString("loan_display_name"));
+        fine.setPaidByStaffName(resultSet.getString("paid_by_staff_name"));
         return fine;
     }
 
@@ -282,9 +287,11 @@ public class FineDao implements CrudService<Fine> {
         FineAdjustment adjustment = new FineAdjustment();
         adjustment.setId(resultSet.getInt("id"));
         adjustment.setFineId(resultSet.getInt("fine_id"));
+        adjustment.setFineDisplayName(resultSet.getString("fine_display_name"));
         adjustment.setPreviousAmount(resultSet.getBigDecimal("previous_amount"));
         adjustment.setNewAmount(resultSet.getBigDecimal("new_amount"));
         adjustment.setAdjustedByStaffId(resultSet.getInt("adjusted_by_staff_id"));
+        adjustment.setAdjustedByStaffName(resultSet.getString("adjusted_by_staff_name"));
         adjustment.setAdjustedAt(toLocalDateTime(resultSet.getTimestamp("adjusted_at")));
         adjustment.setReason(resultSet.getString("reason"));
         return adjustment;
