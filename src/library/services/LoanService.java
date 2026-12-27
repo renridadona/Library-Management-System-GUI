@@ -7,7 +7,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
-
 import library.daos.BookCopyDao;
 import library.daos.LoanDao;
 import library.daos.MemberDao;
@@ -17,6 +16,7 @@ import library.exceptions.LibraryException;
 import library.models.catalogs.BookCopy;
 import library.models.catalogs.CopyStatus;
 import library.models.loans.Loan;
+import library.models.loans.LoanStatus;
 import library.models.users.Member;
 import library.models.users.MemberStatus;
 import library.models.users.Role;
@@ -85,6 +85,19 @@ public final class LoanService {
         } catch (IllegalStateException exception) {
             throw new LibraryException("Loans could not be listed.", exception);
         }
+    }
+
+    public List<Loan> listByBorrowerId(int borrowerUserId) throws LibraryException {
+        requireId(borrowerUserId, "Borrower user id");
+        try {
+            return loanDao.findByBorrowerId(borrowerUserId);
+        } catch (IllegalStateException exception) {
+            throw new LibraryException("Borrowing history could not be loaded.", exception);
+        }
+    }
+
+    public LoanStatus getStatus(Loan loan) {
+        return loanDao.getStatus(loan);
     }
 
     public Loan findById(int loanId) throws LibraryException {

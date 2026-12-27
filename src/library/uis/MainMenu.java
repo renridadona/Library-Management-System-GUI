@@ -17,6 +17,7 @@ import library.models.catalogs.CopyStatus;
 import library.models.loans.Fine;
 import library.models.loans.FineAdjustment;
 import library.models.loans.Loan;
+import library.models.loans.LoanStatus;
 import library.models.loans.PaymentMethod;
 import library.models.users.Gender;
 import library.models.users.Member;
@@ -174,7 +175,7 @@ public final class MainMenu {
                         { "4", "Update barcode" }, { "5", "Change copy status" }, { "6", "Withdraw copy" }
                 });
                 case PEOPLE -> printMenuSection("PEOPLE", new String[][] {
-                        { "1", "Members" }, { "2", "Staff" }
+                        { "1", "Members" }, { "2", "Staff" }, { "3", "Find user by ID" }
                 });
                 case MEMBERS -> printMenuSection("MEMBERS", new String[][] {
                         { "1", "List members" }, { "2", "Find member by profile ID" },
@@ -234,10 +235,14 @@ public final class MainMenu {
             options.addAll(List.of(new String[] { "3", "People" },
                     new String[] { "4", "Circulation" }, new String[] { "5", "Fines" }));
         }
-        if (currentUser.getRole() == Role.MEMBER)
+        if (currentUser.getRole() == Role.MEMBER) {
             options.add(new String[] { "3", "Edit my profile" });
+            options.add(new String[] { "4", "My borrowing history" });
+        }
         if (isAdmin())
             options.add(new String[] { "6", "Administration" });
+        if (isStaff())
+            options.add(new String[] { "7", "My borrowing history" });
         options.add(new String[] { "0", "Sign out" });
         printMenuSection("HOME", options.toArray(String[][]::new));
     }
@@ -290,11 +295,20 @@ public final class MainMenu {
                 else
                     menuSection = MenuSection.PEOPLE;
             }
-            case 4 -> menuSection = MenuSection.CIRCULATION;
+            case 4 -> {
+                if (currentUser.getRole() == Role.MEMBER)
+                    printBorrowingHistory(currentUser.getId());
+                else
+                    menuSection = MenuSection.CIRCULATION;
+            }
             case 5 -> menuSection = MenuSection.FINES;
             case 6 -> {
                 requireAdmin();
                 menuSection = MenuSection.ADMINISTRATION;
+            }
+            case 7 -> {
+                requireStaff();
+                printBorrowingHistory(currentUser.getId());
             }
             default -> System.out.println("Choose an option shown in the menu.");
         }
@@ -372,6 +386,7 @@ public final class MainMenu {
         switch (choice) {
             case 1 -> menuSection = MenuSection.MEMBERS;
             case 2 -> menuSection = MenuSection.STAFF;
+            case 3 -> printUser(userService.findAccountById(readInt("User ID", 1, Integer.MAX_VALUE)));
             default -> System.out.println("Choose an option shown in the menu.");
         }
     }
@@ -706,7 +721,7 @@ public final class MainMenu {
         return user == null ? "-" : display(user.getFirstName() + " " + user.getLastName(), 30);
     }
 
-    private void printMember(Member member) {
+    private void printMember(Member member) throws LibraryException {
         if (member == null) {
             System.out.println("Member profile not found.");
             return;
@@ -724,9 +739,11 @@ public final class MainMenu {
                         user == null || user.getRole() == null ? "-" : user.getRole().toString(),
                         user == null ? "-" : user.isActive() ? "Active" : "Inactive" }),
                 "Member profile not found.");
+        if (user != null)
+            printBorrowingHistory(user.getId());
     }
 
-    private void printStaff(Staff staff) {
+    private void printStaff(Staff staff) throws LibraryException {
         if (staff == null) {
             System.out.println("Staff profile not found.");
             return;
@@ -745,9 +762,26 @@ public final class MainMenu {
                         user == null || user.getRole() == null ? "-" : user.getRole().toString(),
                         user == null ? "-" : user.isActive() ? "Active" : "Inactive" }),
                 "Staff profile not found.");
+        if (user != null)
+            printBorrowingHistory(user.getId());
     }
 
-    private void printUser(User user) {
+    private void printBorrowingHistory(int borrowerUserId) throws LibraryException {
+        List<Loan> loans = loanService.listByBorrowerId(borrowerUserId);
+        List<String[]> rows = new ArrayList<>();
+        for (Loan loan : loans) {
+            LoanStatus status = loanService.getStatus(loan);
+            rows.add(new String[] { Integer.toString(loan.getId()), display(loan.getBookCopyDisplayName(), 38),
+                    loan.getLoanedAt() == null ? "-" : loan.getLoanedAt().toString(),
+                    loan.getDueAt() == null ? "-" : loan.getDueAt().toString(), status.toString(),
+                    loan.getReturnedAt() == null ? "-" : loan.getReturnedAt().toString(),
+                    display(loan.getLoanedByStaffName(), 24), display(loan.getReceivedByStaffName(), 24) });
+        }
+        printTable("BORROWING HISTORY", new String[] { "Loan ID", "Book / barcode", "Loaned", "Due", "Status",
+                "Returned", "Loaned by", "Received by" }, rows, "No borrowing history found.");
+    }
+
+    private void printUser(User user) throws LibraryException {
         if (user == null) {
             System.out.println("User account not found.");
             return;
@@ -759,6 +793,7 @@ public final class MainMenu {
                         user.getRole() == null ? "-" : user.getRole().toString(),
                         user.isActive() ? "Active" : "Inactive" }),
                 "User account not found.");
+        printBorrowingHistory(user.getId());
     }
 
     private void printLoan(Loan loan) {
@@ -1373,13 +1408,14 @@ public final class MainMenu {
                 case HOME -> currentUser == null
                         ? choice >= 1 && choice <= 3
                         : choice == 1 || choice == 2
-                                || (currentUser.getRole() == Role.MEMBER && choice == 3)
+                                || (currentUser.getRole() == Role.MEMBER && choice >= 3 && choice <= 4)
                                 || (isStaff() && choice >= 3 && choice <= 5)
+                                || (isStaff() && choice == 7)
                                 || (isAdmin() && choice == 6);
                 case CATALOG -> choice >= 1 && choice <= (isStaff() ? 3 : 2);
                 case BOOKS, CATEGORIES -> choice >= 1 && choice <= (isStaff() ? 6 : 3);
                 case COPIES -> isStaff() && choice >= 1 && choice <= 6;
-                case PEOPLE -> isStaff() && choice >= 1 && choice <= 2;
+                case PEOPLE -> isStaff() && choice >= 1 && choice <= 3;
                 case MEMBERS -> isStaff() && choice >= 1 && choice <= 6;
                 case STAFF -> isStaff() && choice >= 1 && choice <= (isAdmin() ? 8 : 3);
                 case CIRCULATION -> isStaff() && choice >= 1 && choice <= 5;
