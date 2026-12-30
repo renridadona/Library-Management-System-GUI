@@ -1,6 +1,8 @@
 package library.services;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import library.daos.BookCopyDao;
 import library.daos.BookDao;
@@ -42,6 +44,40 @@ public final class BookCopyService {
         }
     }
 
+    /**
+     * Filters an already-loaded copy list by book title or barcode and by the
+     * displayed status (AVAILABLE, BORROWED, LOST, DAMAGED, or WITHDRAWN).
+     * A blank search or status of null, blank, or ALL leaves that filter unset.
+     */
+    public List<BookCopy> filterCopies(List<BookCopy> copies, String searchText, String statusFilter) {
+        List<BookCopy> filtered = new ArrayList<>();
+        if (copies == null || copies.isEmpty())
+            return filtered;
+
+        String query = searchText == null ? "" : searchText.trim().toLowerCase(Locale.ROOT);
+        String status = statusFilter == null ? "" : statusFilter.trim();
+        boolean filterByStatus = !status.isEmpty() && !status.equalsIgnoreCase("ALL");
+
+        for (BookCopy copy : copies) {
+            if (copy == null)
+                continue;
+            boolean matchesText = query.isEmpty()
+                    || containsIgnoreCase(copy.getTitle(), query)
+                    || containsIgnoreCase(copy.getBarcode(), query);
+            boolean matchesStatus = !filterByStatus
+                    || (status.equalsIgnoreCase("INCIRCULATION")
+                            ? copy.getStatus() == CopyStatus.INCIRCULATION
+                            : copy.getDisplayStatus().equalsIgnoreCase(status));
+            if (matchesText && matchesStatus)
+                filtered.add(copy);
+        }
+        return filtered;
+    }
+
+    private boolean containsIgnoreCase(String value, String lowerCaseQuery) {
+        return value != null && value.toLowerCase(Locale.ROOT).contains(lowerCaseQuery);
+    }
+
     public BookCopy findById(int copyId) throws LibraryException {
         requireId(copyId, "Book copy id");
         try {
@@ -78,54 +114,34 @@ public final class BookCopyService {
         }
     }
 
-    public void updateBarcode(int actorUserId, int copyId, String barcode) throws LibraryException {
+    public void updateCopy(int actorUserId, BookCopy updates) throws LibraryException {
         CatalogAuthorization.requireStaffOrAdmin(userDao, actorUserId);
-        requireId(copyId, "Book copy id");
-        String normalizedBarcode = normalizeBarcode(barcode);
-        BookCopy copy = findById(copyId);
-        if (copy == null)
-            throw new LibraryException("Book copy does not exist.");
-        CopyStatus expectedStatus = copy.getStatus();
-        copy.setBarcode(normalizedBarcode);
-        try {
-            if (!bookCopyDao.updateIfNotOnLoan(copy, expectedStatus)) {
-                throw new LibraryException(
-                        "Barcode was not changed; the copy may be checked out or changed concurrently.");
-            }
-        } catch (IllegalArgumentException exception) {
-            throw new LibraryException("Barcode is invalid.", exception);
-        } catch (IllegalStateException exception) {
-            throw new LibraryException("Barcode could not be changed; it may already be in use.", exception);
-        }
-    }
-
-    public void changeStatus(int actorUserId, int copyId, CopyStatus newStatus) throws LibraryException {
-        CatalogAuthorization.requireStaffOrAdmin(userDao, actorUserId);
-        requireId(copyId, "Book copy id");
-        if (newStatus == null)
+        if (updates == null)
+            throw new LibraryException("Book copy details are required.");
+        requireId(updates.getId(), "Book copy id");
+        String normalizedBarcode = normalizeBarcode(updates.getBarcode());
+        if (updates.getStatus() == null)
             throw new LibraryException("Book copy status is required.");
-        BookCopy copy = findById(copyId);
+
+        BookCopy copy = findById(updates.getId());
         if (copy == null)
             throw new LibraryException("Book copy does not exist.");
-        if (copy.getStatus() == CopyStatus.WITHDRAWN && newStatus != CopyStatus.WITHDRAWN) {
+        if (copy.getStatus() == CopyStatus.WITHDRAWN && updates.getStatus() != CopyStatus.WITHDRAWN) {
             throw new LibraryException("A withdrawn copy cannot be returned to circulation.");
         }
+
         CopyStatus expectedStatus = copy.getStatus();
-        copy.setStatus(newStatus);
+        copy.setBarcode(normalizedBarcode);
+        copy.setStatus(updates.getStatus());
         try {
             if (!bookCopyDao.updateIfNotOnLoan(copy, expectedStatus)) {
-                throw new LibraryException(
-                        "Copy status was not changed; the copy may be checked out or changed concurrently.");
+                throw new LibraryException("Copy was not updated; it may be checked out or changed concurrently.");
             }
         } catch (IllegalArgumentException exception) {
-            throw new LibraryException("Book copy status is invalid.", exception);
+            throw new LibraryException("Book copy details are invalid.", exception);
         } catch (IllegalStateException exception) {
-            throw new LibraryException("Book copy status could not be changed.", exception);
+            throw new LibraryException("Book copy could not be updated; its barcode may already be in use.", exception);
         }
-    }
-
-    public void withdrawCopy(int actorUserId, int copyId) throws LibraryException {
-        changeStatus(actorUserId, copyId, CopyStatus.WITHDRAWN);
     }
 
     private void requireBookExists(int bookId) throws LibraryException {
