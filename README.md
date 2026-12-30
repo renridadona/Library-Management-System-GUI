@@ -13,13 +13,13 @@ A PostgreSQL-backed Java command-line library system. The application uses JDBC 
 
 ## Requirements
 
-- JDK 17 or later (the documented build targets Java 17).
+- JDK 25 or later (the Maven build targets Java 25).
 - PostgreSQL 14 or later, either installed locally or running in Docker.
 - `psql` and `curl` for applying the optional catalog seed. Both are run on the machine executing the seed script.
-- The repository includes the required JARs in `lib/`: PostgreSQL JDBC 42.7.15 and Bouncy Castle 1.87.
+- Maven resolves PostgreSQL JDBC, Bouncy Castle, and JavaFX from Maven Central.
 - Run all commands from the repository root; the app reads `database/local.properties` relative to the current working directory.
 
-There is no Maven/Gradle project file. Compilation uses the checked-in JARs and the JDK directly.
+The Maven build compiles the source in `src/` and resolves its dependencies from Maven Central; it does not use the checked-in JARs in `lib/`.
 
 ## Database setup
 
@@ -110,20 +110,19 @@ For a locally installed PostgreSQL instance, use the role/password configured on
 From the project root:
 
 ```sh
-mkdir -p bin
-javac --release 17 -cp "lib/*" -d bin $(find src -name '*.java')
+mvn clean install
 ```
 
 The first account must be an administrator. On an empty `users` table, run the one-time setup and follow the prompts:
 
 ```sh
-java -cp "bin:lib/*" library.Main --bootstrap-admin
+mvn exec:java -Dexec.args="--bootstrap-admin"
 ```
 
 Bootstrap creates the administrator's user and staff profile transactionally and refuses if any user already exists. Then launch the normal CLI:
 
 ```sh
-java -cp "bin:lib/*" library.Main
+mvn exec:java
 ```
 
 The database must be reachable even to start the CLI. Public users can browse books/categories and sign in; active staff/admin users can manage catalog, accounts (subject to role), circulation, and fines. Staff/admin accounts are needed to record circulation, and members need member profiles to borrow. The default loan periods and fine rate are in `library.utils.LibrarySettings`; each loan keeps a fine-rate snapshot. Fine payments and adjustments are recorded transactionally.

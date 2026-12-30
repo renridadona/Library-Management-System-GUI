@@ -1,6 +1,7 @@
 # Ignore files
 bin/*
 src/out/
+/target/
 
 # Ignore local DB credentials
 database/local.properties
