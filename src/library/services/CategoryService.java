@@ -48,7 +48,7 @@ public final class CategoryService {
         }
     }
 
-    public Category findByName(String name) throws LibraryException {
+    public List<Category> findByName(String name) throws LibraryException {
         String normalized = name == null ? "" : name.trim();
         if (normalized.isEmpty()) {
             throw new LibraryException("Category name is required.");
@@ -59,7 +59,7 @@ public final class CategoryService {
         try {
             return categoryDao.findByName(normalized);
         } catch (IllegalStateException exception) {
-            throw new LibraryException("Category could not be loaded by name.", exception);
+            throw new LibraryException("Categories could not be searched by name.", exception);
         }
     }
 

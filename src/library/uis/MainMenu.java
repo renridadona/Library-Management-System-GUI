@@ -172,7 +172,7 @@ public final class MainMenu {
                         });
                 case COPIES -> printMenuSection("COPIES", new String[][] {
                         { "1", "List copies" }, { "2", "Find copy by ID" }, { "3", "Add copy" },
-                        { "4", "Update barcode" }, { "5", "Change copy status" }, { "6", "Withdraw copy" }
+                        { "4", "Update copy" }
                 });
                 case PEOPLE -> printMenuSection("PEOPLE", new String[][] {
                         { "1", "Members" }, { "2", "Staff" }, { "3", "Find user by ID" }
@@ -351,7 +351,7 @@ public final class MainMenu {
         switch (choice) {
             case 1 -> listCategories();
             case 2 -> printCategory(categoryService.findById(readInt("Category ID", 1, Integer.MAX_VALUE)));
-            case 3 -> printCategory(categoryService.findByName(readRequiredText("Category name", 150)));
+            case 3 -> searchCategoriesByName();
             case 4 -> {
                 requireStaff();
                 addCategory();
@@ -374,9 +374,7 @@ public final class MainMenu {
             case 1 -> listCopies();
             case 2 -> printCopy(bookCopyService.findById(readInt("Copy ID", 1, Integer.MAX_VALUE)));
             case 3 -> addCopy();
-            case 4 -> updateCopyBarcode();
-            case 5 -> changeCopyStatus();
-            case 6 -> bookCopyService.withdrawCopy(currentUser.getId(), readInt("Copy ID", 1, Integer.MAX_VALUE));
+            case 4 -> updateCopy();
             default -> System.out.println("Choose an option shown in the menu.");
         }
     }
@@ -537,6 +535,18 @@ public final class MainMenu {
         printTable("CATEGORIES", new String[] { "ID", "Name", "Description" }, rows, "No categories found.");
     }
 
+    private void searchCategoriesByName() throws LibraryException {
+        String query = readRequiredText("Category name", 150);
+        List<Category> categories = categoryService.findByName(query);
+        List<String[]> rows = new ArrayList<>();
+        for (Category category : categories) {
+            rows.add(new String[] { Integer.toString(category.getId()), display(category.getName(), 32),
+                    display(valueOrDash(category.getDescription()), 48) });
+        }
+        printTable("CATEGORY SEARCH RESULTS", new String[] { "ID", "Name", "Description" }, rows,
+                "No categories matched that name.");
+    }
+
     private void updateBook() throws LibraryException {
         int id = readInt("Book ID", 1, Integer.MAX_VALUE);
         Book existing = bookService.findById(id);
@@ -596,15 +606,9 @@ public final class MainMenu {
                 rows, "No book copies found.");
     }
 
-    private void updateCopyBarcode() throws LibraryException {
+    private void updateCopy() throws LibraryException {
         int copyId = readInt("Copy ID", 1, Integer.MAX_VALUE);
         String barcode = readRequiredText("New barcode", 100);
-        bookCopyService.updateBarcode(currentUser.getId(), copyId, barcode);
-        System.out.println("Copy barcode updated.");
-    }
-
-    private void changeCopyStatus() throws LibraryException {
-        int copyId = readInt("Copy ID", 1, Integer.MAX_VALUE);
         CopyStatus status = ask("Status (INCIRCULATION/LOST/DAMAGED/WITHDRAWN)", value -> {
             try {
                 return CopyStatus.valueOf(value.toUpperCase(Locale.ROOT));
@@ -612,8 +616,12 @@ public final class MainMenu {
                 throw new LibraryException("Choose INCIRCULATION, LOST, DAMAGED, or WITHDRAWN.");
             }
         });
-        bookCopyService.changeStatus(currentUser.getId(), copyId, status);
-        System.out.println("Copy status updated.");
+        BookCopy updates = new BookCopy();
+        updates.setId(copyId);
+        updates.setBarcode(barcode);
+        updates.setStatus(status);
+        bookCopyService.updateCopy(currentUser.getId(), updates);
+        System.out.println("Book copy updated.");
     }
 
     private String[] copyRow(BookCopy copy) {
