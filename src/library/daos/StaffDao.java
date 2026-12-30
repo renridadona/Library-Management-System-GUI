@@ -10,7 +10,6 @@ import java.sql.Types;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-
 import library.interfaces.CrudService;
 import library.models.users.Gender;
 import library.models.users.Role;

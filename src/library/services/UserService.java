@@ -149,22 +149,22 @@ public final class UserService {
     }
 
     /**
-     * Deactivates another account; only an active administrator may call this
-     * operation.
+     * Switches another account between active and inactive; only an active
+     * administrator may call this operation.
      */
-    public void deactivateAccountByAdmin(int adminUserId, int targetUserId) throws LibraryException {
+    public void setActiveStatusByAdmin(int adminUserId, int targetUserId) throws LibraryException {
         requireId(adminUserId, "Administrator id");
         requireId(targetUserId, "User id");
         if (adminUserId == targetUserId) {
-            throw new LibraryException("Administrators cannot deactivate their own account through this operation.");
+            throw new LibraryException("Administrators cannot change their own active status through this operation.");
         }
         try {
-            if (!userDao.deactivateByAdmin(adminUserId, targetUserId)) {
+            if (!userDao.setActiveStatusByAdmin(adminUserId, targetUserId)) {
                 throw new LibraryException(
-                        "Account deactivation was not applied; check authorization and account state.");
+                        "Account active status was not changed; check authorization and account state.");
             }
         } catch (IllegalStateException exception) {
-            throw new LibraryException("The account could not be deactivated.", exception);
+            throw new LibraryException("The account active status could not be changed.", exception);
         }
     }
 
@@ -203,20 +203,20 @@ public final class UserService {
     }
 
     /**
-     * Resets a member's password; the DAO verifies that the actor is an active
+     * Resets any user's password; the DAO verifies that the actor is an active
      * administrator.
      */
-    public void resetMemberPasswordByAdmin(int adminUserId, int memberUserId, char[] newPassword)
+    public void resetUserPasswordByAdmin(int adminUserId, int userId, char[] newPassword)
             throws LibraryException {
         try {
             requireId(adminUserId, "Administrator id");
-            requireId(memberUserId, "Member user id");
+            requireId(userId, "User id");
             validateNewPassword(newPassword);
 
             String newHash = passwordHasher.hash(newPassword);
-            if (!userDao.resetMemberPassword(adminUserId, memberUserId, newHash)) {
+            if (!userDao.resetUserPassword(adminUserId, userId, newHash)) {
                 throw new LibraryException(
-                        "Password reset was not applied; verify administrator access and member account.");
+                        "Password reset was not applied; verify administrator access and target account.");
             }
         } catch (IllegalStateException exception) {
             throw new LibraryException("The password reset could not be completed.", exception);

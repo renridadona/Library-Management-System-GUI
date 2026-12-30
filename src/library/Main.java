@@ -2,7 +2,6 @@ package library;
 
 import java.sql.Connection;
 import java.sql.SQLException;
-
 import library.exceptions.LibraryException;
 import library.uis.MainMenu;
 import library.utils.DatabaseConnection;
@@ -15,7 +14,8 @@ public class Main {
                 return;
             }
         } catch (SQLException exception) {
-            System.err.println("Cannot connect to PostgreSQL: " + exception.getMessage());
+            System.err.println("Cannot connect to PostgreSQL: " +
+                    exception.getMessage());
             return;
         }
 
@@ -24,7 +24,8 @@ public class Main {
             try {
                 menu.bootstrapFirstAdmin();
             } catch (LibraryException exception) {
-                System.err.println("Administrator bootstrap failed: " + exception.getMessage());
+                System.err.println("Administrator bootstrap failed: " +
+                        exception.getMessage());
             }
             return;
         }
@@ -33,5 +34,6 @@ public class Main {
             return;
         }
         menu.run();
+        // SwingLibraryApp.launch();
     }
 }

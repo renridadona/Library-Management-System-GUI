@@ -306,16 +306,17 @@ public class UserDao implements CrudService<User> {
     }
 
     /**
-     * Deactivates another account only for an active admin with a staff profile.
+     * Switches another account's active status for an active admin with a staff
+     * profile. Active accounts are deactivated and inactive accounts are reactivated.
      */
-    public boolean deactivateByAdmin(int adminUserId, int targetUserId) {
+    public boolean setActiveStatusByAdmin(int adminUserId, int targetUserId) {
         requireId(adminUserId);
         requireId(targetUserId);
         if (adminUserId == targetUserId) {
             return false;
         }
 
-        String sql = "UPDATE users SET is_active = FALSE WHERE id = ? AND is_active = TRUE";
+        String sql = "UPDATE users SET is_active = NOT is_active WHERE id = ?";
         return DatabaseHelper.inTransaction(connection -> {
             if (!lockActiveAdminAndTarget(connection, adminUserId, targetUserId)) {
                 return false;
@@ -410,17 +411,16 @@ public class UserDao implements CrudService<User> {
     }
 
     /**
-     * Resets a member's password only when the acting account is an active
+     * Resets any user's password only when the acting account is an active
      * administrator with a staff profile. Password hashing belongs in the
      * service layer; both values must be encoded password hashes, not passwords.
      */
-    public boolean resetMemberPassword(int adminUserId, int memberUserId, String newPasswordHash) {
+    public boolean resetUserPassword(int adminUserId, int targetUserId, String newPasswordHash) {
         requireId(adminUserId);
-        requireId(memberUserId);
+        requireId(targetUserId);
         requirePasswordHash(newPasswordHash, "New password hash");
         String sql = "UPDATE users AS target SET password_hash = ? "
-                + "WHERE target.id = ? AND target.role = 'MEMBER' "
-                + "AND EXISTS (SELECT 1 FROM members m WHERE m.user_id = target.id) "
+                + "WHERE target.id = ? "
                 + "AND EXISTS (SELECT 1 FROM users admin_user "
                 + "JOIN staff admin_staff ON admin_staff.user_id = admin_user.id "
                 + "WHERE admin_user.id = ? AND admin_user.role = 'ADMIN' AND admin_user.is_active = TRUE)";
@@ -428,7 +428,7 @@ public class UserDao implements CrudService<User> {
         return DatabaseHelper.inTransaction(connection -> {
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
                 statement.setString(1, newPasswordHash);
-                statement.setInt(2, memberUserId);
+                statement.setInt(2, targetUserId);
                 statement.setInt(3, adminUserId);
                 return statement.executeUpdate() == 1;
             }

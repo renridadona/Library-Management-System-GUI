@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.NoSuchElementException;
 import java.util.Scanner;
-
 import library.exceptions.LibraryException;
 import library.models.catalogs.Book;
 import library.models.catalogs.BookCopy;
@@ -209,8 +208,8 @@ public final class MainMenu {
                 });
                 case ACCOUNTS -> printMenuSection("USER ACCOUNTS", new String[][] {
                         { "1", "Find account by user ID" }, { "2", "Edit any account profile" },
-                        { "3", "Update account role / active state" }, { "4", "Reset member password" },
-                        { "5", "Deactivate account" }
+                        { "3", "Update account role / active state" }, { "4", "Reset user password" },
+                        { "5", "Switch account active status" }
                 });
                 case HOME -> throw new IllegalStateException("Home menu should be handled separately.");
             }
@@ -472,8 +471,8 @@ public final class MainMenu {
             case 1 -> printUser(userService.findAccountById(readInt("User ID", 1, Integer.MAX_VALUE)));
             case 2 -> editAnyUserProfile();
             case 3 -> updateAccountRoleAndState();
-            case 4 -> resetMemberPassword();
-            case 5 -> deactivateAccount();
+            case 4 -> resetUserPassword();
+            case 5 -> setActiveStatus();
             default -> System.out.println("Choose an option shown in the menu.");
         }
     }
@@ -1023,11 +1022,11 @@ public final class MainMenu {
         System.out.println("Account role and state updated.");
     }
 
-    private void resetMemberPassword() throws LibraryException {
-        int userId = readInt("Member user ID", 1, Integer.MAX_VALUE);
+    private void resetUserPassword() throws LibraryException {
+        int userId = readInt("User ID", 1, Integer.MAX_VALUE);
         char[] password = readPassword("New temporary password (at least 12 characters)", 12);
-        userService.resetMemberPasswordByAdmin(currentUser.getId(), userId, password);
-        System.out.println("Member password reset.");
+        userService.resetUserPasswordByAdmin(currentUser.getId(), userId, password);
+        System.out.println("User password reset.");
     }
 
     private void registerMember() throws LibraryException {
@@ -1197,11 +1196,17 @@ public final class MainMenu {
         System.out.println("Fine " + fine.getId() + " marked paid by " + method + ".");
     }
 
-    private void deactivateAccount() throws LibraryException {
-        int userId = readInt("User ID to deactivate", 1, Integer.MAX_VALUE);
-        if (confirm("Deactivate user account " + userId + "?")) {
-            userService.deactivateAccountByAdmin(currentUser.getId(), userId);
-            System.out.println("Account deactivated.");
+    private void setActiveStatus() throws LibraryException {
+        int userId = readInt("User ID", 1, Integer.MAX_VALUE);
+        User existing = userService.findAccountById(userId);
+        if (existing == null) {
+            throw new LibraryException("User account was not found.");
+        }
+
+        boolean deactivate = existing.isActive();
+        if (confirm((deactivate ? "Deactivate" : "Reactivate") + " user account " + userId + "?")) {
+            userService.setActiveStatusByAdmin(currentUser.getId(), userId);
+            System.out.println(deactivate ? "Account deactivated." : "Account reactivated.");
         }
     }
 
