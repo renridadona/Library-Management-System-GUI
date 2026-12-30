@@ -44,7 +44,7 @@
         <artifactId>exec-maven-plugin</artifactId>
         <version>3.5.0</version>
         <configuration>
-          <mainClass>library.Main</mainClass>
+          <mainClass>main.java.library.Main</mainClass>
         </configuration>
       </plugin>
     </plugins>
