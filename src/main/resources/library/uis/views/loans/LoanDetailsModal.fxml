@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.VBox?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="main.java.library.uis.controllers.loans.LoanDetailsController" spacing="10" style="-fx-padding: 20;">
+    <Label text="Loan details" style="-fx-font-size: 20px;"/>
+    <Label fx:id="borrowerLabel" text="Borrower"/>
+    <Label fx:id="bookLabel" text="Book"/>
+    <Label fx:id="copyLabel" text="Copy"/>
+    <Label fx:id="checkoutDateLabel" text="Checked out"/>
+    <Label fx:id="dueDateLabel" text="Due date"/>
+    <Label fx:id="returnDateLabel" text="Returned"/>
+    <Label fx:id="statusLabel" text="Status"/>
+    <Button text="Close" cancelButton="true"/>
+</VBox>

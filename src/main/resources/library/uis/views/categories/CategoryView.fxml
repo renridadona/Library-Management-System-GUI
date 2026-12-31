@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="main.java.library.uis.controllers.categories.CategoryController" spacing="10" style="-fx-padding: 16;">
+    <Label text="Categories" style="-fx-font-size: 22px;"/>
+    <HBox spacing="8"><Button text="Add category"/><Button text="View details"/></HBox>
+    <TableView fx:id="categoryTable" VBox.vgrow="ALWAYS">
+        <columns><TableColumn text="Category ID"/><TableColumn text="Name"/><TableColumn text="Description"/></columns>
+        <placeholder><Label text="No categories to display"/></placeholder>
+    </TableView>
+</VBox>

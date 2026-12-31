@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="main.java.library.uis.controllers.loans.fines.FineController" spacing="10" style="-fx-padding: 16;">
+    <Label text="Fines" style="-fx-font-size: 22px;"/>
+    <HBox spacing="8"><Button text="View details"/><Button text="Adjust fine"/></HBox>
+    <TableView fx:id="fineTable" VBox.vgrow="ALWAYS">
+        <columns>
+            <TableColumn text="Fine ID"/>
+            <TableColumn text="Borrower"/>
+            <TableColumn text="Loan ID"/>
+            <TableColumn text="Amount"/>
+            <TableColumn text="Status"/>
+        </columns>
+        <placeholder><Label text="No fines to display"/></placeholder>
+    </TableView>
+</VBox>

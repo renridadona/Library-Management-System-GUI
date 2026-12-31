@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="main.java.library.uis.controllers.users.members.MemberCreationController" spacing="10" style="-fx-padding: 20;">
+    <Label text="Create member" style="-fx-font-size: 20px;"/>
+    <TextField fx:id="nameField" promptText="Full name"/>
+    <TextField fx:id="emailField" promptText="Email"/>
+    <TextField fx:id="phoneField" promptText="Phone"/>
+    <DatePicker fx:id="dateOfBirthPicker" promptText="Date of birth"/>
+    <ComboBox fx:id="genderComboBox" promptText="Gender"/>
+    <HBox spacing="8"><Button text="Create member" defaultButton="true"/><Button text="Cancel" cancelButton="true"/></HBox>
+</VBox>
