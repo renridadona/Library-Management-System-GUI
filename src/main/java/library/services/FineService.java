@@ -51,6 +51,29 @@ public final class FineService {
         }
     }
 
+    /**
+     * Lists fines for the requesting user's own borrowing history, or another
+     * borrower's history when the requester is active staff or an administrator.
+     */
+    public List<Fine> listByBorrowerId(int actorUserId, int borrowerUserId) throws LibraryException {
+        requireId(actorUserId, "Acting user id");
+        requireId(borrowerUserId, "Borrower user id");
+        try {
+            User actor = userDao.findById(actorUserId);
+            if (actor == null || !actor.isActive()) {
+                throw new LibraryException("An active account is required to view fine history.");
+            }
+            // Only allow viewing another borrower's fines if the actor is staff or admin.
+            boolean isStaffOrAdmin = actor.getRole() == Role.STAFF || actor.getRole() == Role.ADMIN;
+            if (actorUserId != borrowerUserId && !isStaffOrAdmin) {
+                throw new LibraryException("Only staff or administrators may view another borrower's fine history.");
+            }
+            return fineDao.findByBorrowerId(borrowerUserId);
+        } catch (IllegalStateException exception) {
+            throw new LibraryException("Borrower fine history could not be loaded.", exception);
+        }
+    }
+
     public Fine findById(int fineId) throws LibraryException {
         requireId(fineId, "Fine id");
         try {

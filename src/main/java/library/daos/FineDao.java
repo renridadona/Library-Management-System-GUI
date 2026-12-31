@@ -69,6 +69,27 @@ public class FineDao implements CrudService<Fine> {
         }
     }
 
+    /** Lists fines associated with a borrower's loans. */
+    public List<Fine> findByBorrowerId(int borrowerUserId) {
+        requireId(borrowerUserId, "borrower");
+        String sql = "SELECT " + SELECT_COLUMNS + FROM_JOINED
+                + " WHERE l.borrower_id = ? ORDER BY f.issued_at DESC, f.id DESC";
+        List<Fine> fines = new ArrayList<>();
+
+        try (Connection connection = DatabaseConnection.getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, borrowerUserId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    fines.add(mapFine(resultSet));
+                }
+            }
+            return fines;
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Failed to list fines for borrower " + borrowerUserId + ".", exception);
+        }
+    }
+
     @Override
     public List<Fine> listAll() {
         String sql = "SELECT " + SELECT_COLUMNS + FROM_JOINED + " ORDER BY f.id";
