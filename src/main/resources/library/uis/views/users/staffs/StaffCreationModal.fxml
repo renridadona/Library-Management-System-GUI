@@ -8,10 +8,18 @@
 <?import javafx.scene.layout.VBox?>
 <VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="main.java.library.uis.controllers.users.staffs.StaffCreationController" spacing="10" style="-fx-padding: 20;">
     <Label text="Create staff account" style="-fx-font-size: 20px;"/>
-    <TextField fx:id="nameField" promptText="Full name"/>
+    <TextField fx:id="firstNameField" promptText="First name"/>
+    <TextField fx:id="lastNameField" promptText="Last name"/>
     <TextField fx:id="emailField" promptText="Email"/>
     <TextField fx:id="phoneField" promptText="Phone"/>
+    <ComboBox fx:id="genderComboBox" promptText="Gender"/>
     <ComboBox fx:id="roleComboBox" promptText="Role"/>
+    <TextField fx:id="positionField" promptText="Position"/>
+    <TextField fx:id="salaryField" promptText="Salary (optional)"/>
+    <TextField fx:id="loanLimitField" promptText="Maximum active loans"/>
     <PasswordField fx:id="passwordField" promptText="Temporary password"/>
-    <HBox spacing="8"><Button text="Create account" defaultButton="true"/><Button text="Cancel" cancelButton="true"/></HBox>
+    <HBox spacing="8">
+        <Button text="Save account" defaultButton="true" onAction="#save"/>
+        <Button text="Cancel" cancelButton="true" onAction="#cancel"/>
+    </HBox>
 </VBox>

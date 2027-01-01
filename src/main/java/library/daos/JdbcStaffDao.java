@@ -10,7 +10,7 @@ import java.sql.Types;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import main.java.library.interfaces.CrudService;
+import main.java.library.interfaces.StaffDao;
 import main.java.library.models.users.Gender;
 import main.java.library.models.users.Role;
 import main.java.library.models.users.Staff;
@@ -22,7 +22,7 @@ import main.java.library.utils.DatabaseHelper;
  * JDBC persistence for staff profiles. STAFF and ADMIN users both require a
  * staff profile.
  */
-public class StaffDao implements CrudService<Staff> {
+public class JdbcStaffDao implements StaffDao {
 
     private static final String SELECT_COLUMNS = "s.id, s.user_id, s.hired_at, s.position, "
             + "s.max_active_loans, s.salary, u.first_name, u.last_name, u.role, u.email, "

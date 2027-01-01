@@ -12,7 +12,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
-import main.java.library.interfaces.CrudService;
+import main.java.library.interfaces.FineDao;
 import main.java.library.models.loans.Fine;
 import main.java.library.models.loans.FineAdjustment;
 import main.java.library.models.loans.FineStatus;
@@ -21,7 +21,7 @@ import main.java.library.utils.DatabaseConnection;
 import main.java.library.utils.DatabaseHelper;
 
 /** JDBC persistence and payment recording for fines. */
-public class FineDao implements CrudService<Fine> {
+public class JdbcFineDao implements FineDao {
 
     private static final String SELECT_COLUMNS = "f.id, f.loan_id, f.days_overdue, f.amount, f.issued_at, "
             + "f.paid_at, f.status, f.paid_by_staff_id, f.fine_rate, f.payment_method, "

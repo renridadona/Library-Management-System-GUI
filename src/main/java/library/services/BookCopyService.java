@@ -4,9 +4,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-import main.java.library.daos.BookCopyDao;
-import main.java.library.daos.BookDao;
-import main.java.library.daos.UserDao;
+import main.java.library.daos.JdbcBookCopyDao;
+import main.java.library.daos.JdbcBookDao;
+import main.java.library.daos.JdbcUserDao;
+import main.java.library.interfaces.BookCopyDao;
+import main.java.library.interfaces.BookDao;
+import main.java.library.interfaces.UserDao;
 import main.java.library.exceptions.LibraryException;
 import main.java.library.models.catalogs.Book;
 import main.java.library.models.catalogs.BookCopy;
@@ -24,7 +27,7 @@ public final class BookCopyService {
     private final UserDao userDao;
 
     public BookCopyService() {
-        this(new BookCopyDao(), new BookDao(), new UserDao());
+        this(new JdbcBookCopyDao(), new JdbcBookDao(), new JdbcUserDao());
     }
 
     public BookCopyService(BookCopyDao bookCopyDao, BookDao bookDao, UserDao userDao) {

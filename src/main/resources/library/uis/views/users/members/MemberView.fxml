@@ -8,14 +8,20 @@
 <?import javafx.scene.layout.VBox?>
 <VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="main.java.library.uis.controllers.users.members.MemberController" spacing="10" style="-fx-padding: 16;">
     <Label text="Members" style="-fx-font-size: 22px;"/>
-    <HBox spacing="8"><TextField fx:id="searchField" promptText="Search members"/><Button text="Search"/><Button text="Add member"/></HBox>
+    <HBox spacing="8">
+        <TextField fx:id="searchField" promptText="Search by membership ID" onAction="#search"/>
+        <Button text="Search" onAction="#search"/>
+        <Button fx:id="addButton" text="Add member" onAction="#createMember"/>
+    </HBox>
     <TableView fx:id="memberTable" VBox.vgrow="ALWAYS">
         <columns>
-            <TableColumn text="Member ID"/>
-            <TableColumn text="Name"/>
-            <TableColumn text="Email"/>
-            <TableColumn text="Phone"/>
-            <TableColumn text="Status"/>
+            <TableColumn fx:id="idColumn" text="Member ID"/>
+            <TableColumn fx:id="membershipNumberColumn" text="Membership ID"/>
+            <TableColumn fx:id="nameColumn" text="Name"/>
+            <TableColumn fx:id="emailColumn" text="Email"/>
+            <TableColumn fx:id="joinedColumn" text="Joined"/>
+            <TableColumn fx:id="phoneColumn" text="Phone"/>
+            <TableColumn fx:id="accountIdColumn" text="Account ID"/>
         </columns>
         <placeholder><Label text="No members to display"/></placeholder>
     </TableView>

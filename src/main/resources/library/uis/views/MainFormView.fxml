@@ -10,20 +10,23 @@
         <HBox spacing="12" style="-fx-padding: 12;">
             <Label text="Library Management System"/>
             <HBox HBox.hgrow="ALWAYS"/>
-            <Button text="Profile"/>
-            <Button text="Log out"/>
+            <Label fx:id="currentUserLabel"/>
+            <Button text="Profile" onAction="#updateProfile"/>
+            <Button text="Change password" onAction="#changePassword"/>
+            <Button text="Log out" onAction="#logOut"/>
         </HBox>
     </top>
     <left>
         <VBox spacing="8" style="-fx-padding: 12;">
-            <Button text="Dashboard"/>
-            <Button text="Books"/>
-            <Button text="Categories"/>
-            <Button text="Members"/>
-            <Button text="Staff"/>
-            <Button text="Loans"/>
-            <Button text="Fines"/>
-            <Button text="Borrowing history"/>
+            <Button text="Dashboard" onAction="#showDashboard"/>
+            <Button text="Books" onAction="#showBooks"/>
+            <Button fx:id="categoriesButton" text="Categories" onAction="#showCategories"/>
+            <Button fx:id="copiesButton" text="Book copies" onAction="#showCopies"/>
+            <Button fx:id="membersButton" text="Members" onAction="#showMembers"/>
+            <Button fx:id="staffButton" text="Staff" onAction="#showStaff"/>
+            <Button fx:id="loansButton" text="Loans" onAction="#showLoans"/>
+            <Button fx:id="finesButton" text="Fines" onAction="#showFines"/>
+            <Button text="Borrowing history" onAction="#showBorrowingHistory"/>
         </VBox>
     </left>
     <center>

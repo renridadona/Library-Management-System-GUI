@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 <VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="main.java.library.uis.controllers.DashboardController" spacing="12" style="-fx-padding: 20;">
     <Label text="Dashboard" style="-fx-font-size: 22px;"/>
-    <Label text="Library activity and summary information will appear here."/>
+    <Label fx:id="welcomeLabel"/>
+    <HBox spacing="24">
+        <VBox spacing="6"><Label text="Books"/><Label fx:id="booksCountLabel"/></VBox>
+        <VBox spacing="6"><Label text="Loans"/><Label fx:id="loansCountLabel"/></VBox>
+        <VBox spacing="6"><Label text="Members"/><Label fx:id="membersCountLabel"/></VBox>
+    </HBox>
 </VBox>

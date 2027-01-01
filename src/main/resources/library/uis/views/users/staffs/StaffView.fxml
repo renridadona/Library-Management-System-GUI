@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="main.java.library.uis.controllers.users.staffs.StaffController" spacing="10" style="-fx-padding: 16;">
+    <Label text="Staff accounts" style="-fx-font-size: 22px;"/>
+    <HBox spacing="8">
+        <TextField fx:id="searchField" promptText="Search by staff ID" onAction="#search"/>
+        <Button text="Search" onAction="#search"/>
+        <Button fx:id="createButton" text="Create staff account" onAction="#createStaff"/>
+    </HBox>
+    <TableView fx:id="staffTable" VBox.vgrow="ALWAYS">
+        <columns>
+            <TableColumn fx:id="idColumn" text="Staff ID"/>
+            <TableColumn fx:id="nameColumn" text="Name"/>
+            <TableColumn fx:id="emailColumn" text="Email"/>
+            <TableColumn fx:id="positionColumn" text="Position"/>
+            <TableColumn fx:id="roleColumn" text="Role"/>
+            <TableColumn fx:id="hiredAtColumn" text="Hired at"/>
+        </columns>
+        <placeholder><Label text="No staff accounts to display"/></placeholder>
+    </TableView>
+</VBox>

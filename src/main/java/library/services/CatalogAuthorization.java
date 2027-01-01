@@ -1,7 +1,7 @@
 package main.java.library.services;
 
-import main.java.library.daos.UserDao;
 import main.java.library.exceptions.LibraryException;
+import main.java.library.interfaces.UserDao;
 import main.java.library.models.users.Role;
 import main.java.library.models.users.User;
 

@@ -8,13 +8,13 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
-import main.java.library.interfaces.CrudService;
+import main.java.library.interfaces.BookDao;
 import main.java.library.models.catalogs.Book;
 import main.java.library.utils.DatabaseConnection;
 import main.java.library.utils.DatabaseHelper;
 
 /** JDBC persistence for books. */
-public class BookDao implements CrudService<Book> {
+public class JdbcBookDao implements BookDao {
 
         private static final String SELECT_COLUMNS =
             "b.id, b.title, b.isbn, b.description, b.category_id, b.publication_year, b.author, "

@@ -10,10 +10,17 @@
     <Label fx:id="authorLabel" text="Author"/>
     <Label fx:id="isbnLabel" text="ISBN"/>
     <Label fx:id="categoryLabel" text="Category"/>
+    <Label fx:id="yearLabel" text="Year"/>
+    <Label fx:id="descriptionLabel" text="Description"/>
+    <Button text="View copies" onAction="#viewCopies"/>
     <Label text="Copies"/>
     <TableView fx:id="copyTable" VBox.vgrow="ALWAYS">
-        <columns><TableColumn text="Copy ID"/><TableColumn text="Status"/></columns>
+        <columns>
+            <TableColumn fx:id="copyIdColumn" text="Copy ID"/>
+            <TableColumn fx:id="barcodeColumn" text="Barcode"/>
+            <TableColumn fx:id="copyStatusColumn" text="Status"/>
+        </columns>
         <placeholder><Label text="No copies to display"/></placeholder>
     </TableView>
-    <Button text="Close" cancelButton="true"/>
+    <Button text="Close" cancelButton="true" onAction="#close"/>
 </VBox>

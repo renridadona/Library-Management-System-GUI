@@ -241,7 +241,8 @@ public final class SwingLibraryApp {
                         String.valueOf(loans.listAll().stream().filter(x -> x.getReturnedAt() == null).count()), "⇄",
                         new Color(255, 244, 228)));
             else
-                cards.add(statCard("MY LOANS", String.valueOf(loans.listByBorrowerId(user.getId()).size()), "⇄",
+                cards.add(statCard("MY LOANS", String.valueOf(
+                        loans.listByBorrowerId(user.getId(), user.getId()).size()), "⇄",
                         new Color(255, 244, 228)));
             content.add(cards, BorderLayout.CENTER);
             JPanel lower = panelCard();
@@ -485,7 +486,8 @@ public final class SwingLibraryApp {
     private void showLoans() {
         page("Circulation", "Borrowing records", "Review loans and process book returns.");
         try {
-            List<Loan> d = isStaff() ? loans.listAll() : loans.listByBorrowerId(user.getId());
+            List<Loan> d = isStaff() ? loans.listAll()
+                    : loans.listByBorrowerId(user.getId(), user.getId());
             DefaultTableModel m = model("ID", "Book / Barcode", "Borrower", "Loaned at", "Due date", "Returned at",
                     "Status", "Fine / day");
             for (Loan l : d)

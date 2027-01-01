@@ -11,5 +11,5 @@
     <Label fx:id="dueDateLabel" text="Due date"/>
     <Label fx:id="returnDateLabel" text="Returned"/>
     <Label fx:id="statusLabel" text="Status"/>
-    <Button text="Close" cancelButton="true"/>
+    <Button text="Close" cancelButton="true" onAction="#close"/>
 </VBox>

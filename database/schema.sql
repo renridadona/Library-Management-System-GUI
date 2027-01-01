@@ -268,7 +268,7 @@ BEGIN
 
     IF NOT had_loan_fine_rate THEN
         UPDATE loans AS l
-        SET fine_rate_per_day = f.fine_rate
+        SET fine_rate_per_day = f.fine_rateuq_loans_one_active_loan_per_copy
         FROM fines AS f
         WHERE f.loan_id = l.id;
     END IF;

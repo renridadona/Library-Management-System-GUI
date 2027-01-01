@@ -10,8 +10,15 @@
     <Label fx:id="descriptionLabel" text="Description"/>
     <Label text="Books in this category"/>
     <TableView fx:id="bookTable" VBox.vgrow="ALWAYS">
-        <columns><TableColumn text="Title"/><TableColumn text="Author"/><TableColumn text="ISBN"/></columns>
+        <columns>
+            <TableColumn fx:id="idColumn" text="ID"/>
+            <TableColumn fx:id="titleColumn" text="Title"/>
+            <TableColumn fx:id="authorColumn" text="Author"/>
+            <TableColumn fx:id="yearColumn" text="Year"/>
+            <TableColumn fx:id="categoryColumn" text="Category"/>
+            <TableColumn fx:id="isbnColumn" text="ISBN"/>
+        </columns>
         <placeholder><Label text="No books to display"/></placeholder>
     </TableView>
-    <Button text="Close" cancelButton="true"/>
+    <Button text="Close" cancelButton="true" onAction="#close"/>
 </VBox>

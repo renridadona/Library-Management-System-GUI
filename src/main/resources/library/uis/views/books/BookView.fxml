@@ -8,14 +8,19 @@
 <?import javafx.scene.layout.VBox?>
 <VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="main.java.library.uis.controllers.books.BookController" spacing="10" style="-fx-padding: 16;">
     <Label text="Books" style="-fx-font-size: 22px;"/>
-    <HBox spacing="8"><TextField fx:id="searchField" promptText="Search books"/><Button text="Search"/><Button text="Add book"/></HBox>
+    <HBox spacing="8">
+        <TextField fx:id="searchField" promptText="Search books" onAction="#search"/>
+        <Button text="Search" onAction="#search"/>
+        <Button fx:id="addButton" text="Add book" onAction="#createBook"/>
+    </HBox>
     <TableView fx:id="bookTable" VBox.vgrow="ALWAYS">
         <columns>
-            <TableColumn text="Title" prefWidth="220"/>
-            <TableColumn text="Author" prefWidth="180"/>
-            <TableColumn text="ISBN" prefWidth="150"/>
-            <TableColumn text="Category" prefWidth="150"/>
-            <TableColumn text="Copies" prefWidth="90"/>
+            <TableColumn fx:id="idColumn" text="ID" prefWidth="70"/>
+            <TableColumn fx:id="titleColumn" text="Title" prefWidth="220"/>
+            <TableColumn fx:id="authorColumn" text="Author" prefWidth="180"/>
+            <TableColumn fx:id="yearColumn" text="Year" prefWidth="80"/>
+            <TableColumn fx:id="categoryColumn" text="Category" prefWidth="150"/>
+            <TableColumn fx:id="isbnColumn" text="ISBN" prefWidth="150"/>
         </columns>
         <placeholder><Label text="No books to display"/></placeholder>
     </TableView>

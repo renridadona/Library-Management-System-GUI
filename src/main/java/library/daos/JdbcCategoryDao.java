@@ -8,7 +8,7 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
-import main.java.library.interfaces.CrudService;
+import main.java.library.interfaces.CategoryDao;
 import main.java.library.models.catalogs.Book;
 import main.java.library.models.catalogs.Category;
 import main.java.library.utils.DatabaseConnection;
@@ -22,7 +22,7 @@ import main.java.library.utils.DatabaseHelper;
  * {@code description} columns. The database is expected to generate {@code id}.
  * </p>
  */
-public class CategoryDao implements CrudService<Category> {
+public class JdbcCategoryDao implements CategoryDao {
 
     private static final String SELECT_COLUMNS = "id, name, description";
 

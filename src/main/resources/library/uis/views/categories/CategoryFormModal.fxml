@@ -9,5 +9,8 @@
     <Label text="Category information" style="-fx-font-size: 20px;"/>
     <TextField fx:id="nameField" promptText="Name"/>
     <TextArea fx:id="descriptionArea" promptText="Description" prefRowCount="4"/>
-    <HBox spacing="8"><Button text="Save" defaultButton="true"/><Button text="Cancel" cancelButton="true"/></HBox>
+    <HBox spacing="8">
+        <Button text="Save" defaultButton="true" onAction="#save"/>
+        <Button text="Cancel" cancelButton="true" onAction="#cancel"/>
+    </HBox>
 </VBox>

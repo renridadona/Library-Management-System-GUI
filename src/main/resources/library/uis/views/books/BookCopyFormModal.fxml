@@ -7,8 +7,11 @@
 <?import javafx.scene.layout.VBox?>
 <VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="main.java.library.uis.controllers.books.BookCopyFormController" spacing="10" style="-fx-padding: 20;">
     <Label text="Book copy" style="-fx-font-size: 20px;"/>
-    <TextField fx:id="copyIdField" promptText="Copy identifier"/>
+    <TextField fx:id="barcodeField" promptText="Barcode"/>
     <ComboBox fx:id="bookComboBox" promptText="Book"/>
     <ComboBox fx:id="statusComboBox" promptText="Status"/>
-    <HBox spacing="8"><Button text="Save" defaultButton="true"/><Button text="Cancel" cancelButton="true"/></HBox>
+    <HBox spacing="8">
+        <Button text="Save" defaultButton="true" onAction="#save"/>
+        <Button text="Cancel" cancelButton="true" onAction="#cancel"/>
+    </HBox>
 </VBox>

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
@@ -7,15 +8,20 @@
 <?import javafx.scene.layout.VBox?>
 <VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="main.java.library.uis.controllers.loans.LoanController" spacing="10" style="-fx-padding: 16;">
     <Label text="Loans" style="-fx-font-size: 22px;"/>
-    <HBox spacing="8"><Button text="Check out"/><Button text="Return copy"/><Button text="View details"/></HBox>
+    <HBox spacing="8">
+        <Button text="Check out" onAction="#checkOut"/>
+        <ComboBox fx:id="statusFilter" promptText="Filter by status"/>
+        <Button text="Filter" onAction="#filterByStatus"/>
+    </HBox>
     <TableView fx:id="loanTable" VBox.vgrow="ALWAYS">
         <columns>
-            <TableColumn text="Loan ID"/>
-            <TableColumn text="Borrower"/>
-            <TableColumn text="Book"/>
-            <TableColumn text="Checked out"/>
-            <TableColumn text="Due date"/>
-            <TableColumn text="Status"/>
+            <TableColumn fx:id="idColumn" text="Loan ID"/>
+            <TableColumn fx:id="borrowerColumn" text="Borrower"/>
+            <TableColumn fx:id="bookColumn" text="Book"/>
+            <TableColumn fx:id="dueColumn" text="Due date"/>
+            <TableColumn fx:id="statusColumn" text="Status"/>
+            <TableColumn fx:id="returnedColumn" text="Returned date"/>
+            <TableColumn fx:id="fineRateColumn" text="Fine/day"/>
         </columns>
         <placeholder><Label text="No loans to display"/></placeholder>
     </TableView>

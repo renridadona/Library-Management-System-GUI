@@ -2,18 +2,27 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 <VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="main.java.library.uis.controllers.loans.BorrowingHistoryController" spacing="10" style="-fx-padding: 16;">
     <Label text="Borrowing history" style="-fx-font-size: 22px;"/>
     <Label fx:id="borrowerLabel" text="History for borrower"/>
+    <HBox spacing="8">
+        <TextField fx:id="searchField" promptText="Search by book name or author" onAction="#search"/>
+        <Button text="Search" onAction="#search"/>
+    </HBox>
     <TableView fx:id="historyTable" VBox.vgrow="ALWAYS">
         <columns>
-            <TableColumn text="Book"/>
-            <TableColumn text="Checked out"/>
-            <TableColumn text="Due date"/>
-            <TableColumn text="Returned"/>
-            <TableColumn text="Status"/>
-            <TableColumn text="Fine"/>
+            <TableColumn fx:id="bookColumn" text="Book"/>
+            <TableColumn fx:id="checkoutColumn" text="Checked out"/>
+            <TableColumn fx:id="dueColumn" text="Due date"/>
+            <TableColumn fx:id="returnedColumn" text="Returned"/>
+            <TableColumn fx:id="statusColumn" text="Status"/>
+            <TableColumn fx:id="fineAmountColumn" text="Fine amount"/>
+            <TableColumn fx:id="fineStatusColumn" text="Fine status"/>
+            <TableColumn fx:id="paymentMethodColumn" text="Payment method"/>
         </columns>
         <placeholder><Label text="No borrowing history to display"/></placeholder>
     </TableView>

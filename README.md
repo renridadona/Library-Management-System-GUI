@@ -129,34 +129,9 @@ The database must be reachable even to start the CLI. Public users can browse bo
 
 ## Project structure
 
-```text
-.
-├── README.md
-├── data.sql                         # Optional repeatable 1,000-book catalog seed
-├── database/
-│   ├── local.properties.example     # JDBC config template (copy to local.properties)
-│   └── schema.sql                   # PostgreSQL DDL, constraints, triggers, indexes
-├── lib/
-│   ├── postgresql-42.7.15.jar
-│   └── bcprov-jdk18on-1.87.jar
-├── src/library/
-│   ├── Main.java                    # Application entry point
-│   ├── daos/                        # JDBC persistence and transaction boundaries
-│   ├── exceptions/                  # Application exception type
-│   ├── interfaces/                 # Shared service contract
-│   ├── models/
-│   │   ├── catalogs/                # Books, categories, physical copies
-│   │   ├── loans/                   # Loans, fines, adjustments, enum states
-│   │   └── users/                   # Users, members, staff, enum roles
-│   ├── services/                    # Validation, business rules, authorization
-│   ├── uis/                         # Console menu and table formatting
-│   └── utils/                       # JDBC config, transactions, hashing, validation
-├── bin/                             # Compiled .class files (generated)
-├── .classpath / .project            # Eclipse project metadata
-└── .gitignore                       # Excludes local properties and build output
-```
+The source files live under `src/main/java/library`, and declare the root package `main.java.library`. The project is divided into DAOs, interfaces, models, services, JavaFX UI/controllers, exceptions, and utilities.
 
-Layering: `Main` starts the UI; `MainMenu` calls services; services coordinate validation, authorization, and DAOs; DAOs map SQL rows to mutable model objects. The schema is the source of truth for database constraints. `Validator` is a legacy/general helper and is not currently used by the active service flows.
+See [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md) for the complete package and resource tree, package responsibilities, and application layering.
 
 ## Method inventory
 

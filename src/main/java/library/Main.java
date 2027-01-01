@@ -1,9 +1,10 @@
 package main.java.library;
 
-import main.java.library.uis.SwingLibraryApp;
+import javafx.application.Application;
+import main.java.library.uis.LibraryApplication;
 
 public class Main {
-    static void main(String[] args) {
+    public static void main(String[] args) {
 //        try (Connection connection = DatabaseConnection.getConnection()) {
 //            if (!connection.isValid(2)) {
 //                System.err.println("The configured PostgreSQL connection is not valid.");
@@ -30,6 +31,6 @@ public class Main {
 //            return;
 //        }
 //        menu.run();
-         SwingLibraryApp.launch();
+        Application.launch(LibraryApplication.class, args);
     }
 }

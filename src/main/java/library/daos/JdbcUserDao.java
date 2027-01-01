@@ -8,7 +8,7 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
-import main.java.library.interfaces.CrudService;
+import main.java.library.interfaces.UserDao;
 import main.java.library.models.users.Gender;
 import main.java.library.models.users.Role;
 import main.java.library.models.users.User;
@@ -16,7 +16,7 @@ import main.java.library.utils.DatabaseConnection;
 import main.java.library.utils.DatabaseHelper;
 
 /** JDBC persistence for user accounts. */
-public class UserDao implements CrudService<User> {
+public class JdbcUserDao implements UserDao {
 
     private enum ProfileEditor {
         MEMBER_SELF, STAFF_MEMBER, ADMIN

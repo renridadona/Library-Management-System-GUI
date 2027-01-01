@@ -6,10 +6,13 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import main.java.library.daos.FineDao;
-import main.java.library.daos.LoanDao;
-import main.java.library.daos.UserDao;
+import main.java.library.daos.JdbcFineDao;
+import main.java.library.daos.JdbcLoanDao;
+import main.java.library.daos.JdbcUserDao;
 import main.java.library.exceptions.LibraryException;
+import main.java.library.interfaces.FineDao;
+import main.java.library.interfaces.LoanDao;
+import main.java.library.interfaces.UserDao;
 import main.java.library.models.loans.Fine;
 import main.java.library.models.loans.FineAdjustment;
 import main.java.library.models.loans.FineStatus;
@@ -26,7 +29,7 @@ public final class FineService {
     private final Clock clock;
 
     public FineService() {
-        this(new FineDao(), new LoanDao(), new UserDao(), Clock.systemDefaultZone());
+        this(new JdbcFineDao(), new JdbcLoanDao(), new JdbcUserDao(), Clock.systemDefaultZone());
     }
 
     public FineService(FineDao fineDao, LoanDao loanDao, UserDao userDao) {

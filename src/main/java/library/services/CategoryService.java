@@ -2,9 +2,11 @@ package main.java.library.services;
 
 import java.util.List;
 
-import main.java.library.daos.CategoryDao;
-import main.java.library.daos.UserDao;
+import main.java.library.daos.JdbcCategoryDao;
+import main.java.library.daos.JdbcUserDao;
 import main.java.library.exceptions.LibraryException;
+import main.java.library.interfaces.CategoryDao;
+import main.java.library.interfaces.UserDao;
 import main.java.library.models.catalogs.Category;
 
 /**
@@ -20,7 +22,7 @@ public final class CategoryService {
     private final UserDao userDao;
 
     public CategoryService() {
-        this(new CategoryDao(), new UserDao());
+        this(new JdbcCategoryDao(), new JdbcUserDao());
     }
 
     public CategoryService(CategoryDao categoryDao, UserDao userDao) {

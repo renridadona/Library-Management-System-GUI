@@ -3,18 +3,27 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 <VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="main.java.library.uis.controllers.loans.fines.FineController" spacing="10" style="-fx-padding: 16;">
     <Label text="Fines" style="-fx-font-size: 22px;"/>
-    <HBox spacing="8"><Button text="View details"/><Button text="Adjust fine"/></HBox>
+    <HBox spacing="8">
+        <TextField fx:id="searchField" promptText="Search by fine ID" onAction="#search"/>
+        <Button text="Search" onAction="#search"/>
+        <Button text="View details" onAction="#showDetails"/>
+        <Button text="Scan overdue" onAction="#scanOverdueFines"/>
+        <Button text="Calculate by loan ID" onAction="#calculateFineForLoan"/>
+    </HBox>
     <TableView fx:id="fineTable" VBox.vgrow="ALWAYS">
         <columns>
-            <TableColumn text="Fine ID"/>
-            <TableColumn text="Borrower"/>
-            <TableColumn text="Loan ID"/>
-            <TableColumn text="Amount"/>
-            <TableColumn text="Status"/>
+            <TableColumn fx:id="fineIdColumn" text="Fine ID"/>
+            <TableColumn fx:id="loanColumn" text="Loan / book / borrower"/>
+            <TableColumn fx:id="daysOverdueColumn" text="Overdue days"/>
+            <TableColumn fx:id="amountColumn" text="Amount"/>
+            <TableColumn fx:id="statusColumn" text="Status"/>
+            <TableColumn fx:id="paymentMethodColumn" text="Payment method"/>
+            <TableColumn fx:id="paidByColumn" text="Paid by"/>
         </columns>
         <placeholder><Label text="No fines to display"/></placeholder>
     </TableView>

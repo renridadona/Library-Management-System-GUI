@@ -10,7 +10,7 @@ import java.sql.Types;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import main.java.library.interfaces.CrudService;
+import main.java.library.interfaces.MemberDao;
 import main.java.library.models.users.Gender;
 import main.java.library.models.users.Member;
 import main.java.library.models.users.MemberStatus;
@@ -20,7 +20,7 @@ import main.java.library.utils.DatabaseConnection;
 import main.java.library.utils.DatabaseHelper;
 
 /** JDBC persistence for member profiles. A member profile belongs to a MEMBER user. */
-public class MemberDao implements CrudService<Member> {
+public class JdbcMemberDao implements MemberDao {
 
     private static final String SELECT_COLUMNS = "m.id, m.user_id, m.membership_number, "
             + "m.joined_at, m.status, m.max_active_loans, u.first_name, u.last_name, "

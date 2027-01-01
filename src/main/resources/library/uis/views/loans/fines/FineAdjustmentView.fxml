@@ -1,18 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 <VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="main.java.library.uis.controllers.loans.fines.FineAdjustmentController" spacing="10" style="-fx-padding: 16;">
     <Label text="Fine adjustments" style="-fx-font-size: 22px;"/>
+    <HBox spacing="8">
+        <ComboBox fx:id="fineComboBox" promptText="Select fine" HBox.hgrow="ALWAYS"/>
+        <Button text="Load history" onAction="#loadHistory"/>
+    </HBox>
     <TableView fx:id="adjustmentTable" VBox.vgrow="ALWAYS">
         <columns>
-            <TableColumn text="Adjustment ID"/>
-            <TableColumn text="Fine ID"/>
-            <TableColumn text="Amount"/>
-            <TableColumn text="Reason"/>
-            <TableColumn text="Adjusted by"/>
-            <TableColumn text="Date"/>
+            <TableColumn fx:id="idColumn" text="Adjustment ID"/>
+            <TableColumn fx:id="fineDisplayColumn" text="Fine / Loan"/>
+            <TableColumn fx:id="previousAmountColumn" text="Previous amount"/>
+            <TableColumn fx:id="amountColumn" text="New amount"/>
+            <TableColumn fx:id="reasonColumn" text="Reason"/>
+            <TableColumn fx:id="staffColumn" text="Adjusted by"/>
+            <TableColumn fx:id="dateColumn" text="Date"/>
         </columns>
         <placeholder><Label text="No adjustments to display"/></placeholder>
     </TableView>

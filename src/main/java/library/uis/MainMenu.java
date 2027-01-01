@@ -4,8 +4,10 @@ import java.io.Console;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Scanner;
 import main.java.library.exceptions.LibraryException;
@@ -774,18 +776,27 @@ public final class MainMenu {
     }
 
     private void printBorrowingHistory(int borrowerUserId) throws LibraryException {
-        List<Loan> loans = loanService.listByBorrowerId(borrowerUserId);
+        List<Loan> loans = loanService.listByBorrowerId(currentUser.getId(), borrowerUserId);
+        Map<Integer, Fine> finesByLoanId = new HashMap<>();
+        for (Fine fine : fineService.listByBorrowerId(currentUser.getId(), borrowerUserId)) {
+            finesByLoanId.put(fine.getLoanId(), fine);
+        }
         List<String[]> rows = new ArrayList<>();
         for (Loan loan : loans) {
             LoanStatus status = loanService.getStatus(loan);
+            Fine fine = finesByLoanId.get(loan.getId());
             rows.add(new String[] { Integer.toString(loan.getId()), display(loan.getBookCopyDisplayName(), 38),
                     loan.getLoanedAt() == null ? "-" : loan.getLoanedAt().toString(),
                     loan.getDueAt() == null ? "-" : loan.getDueAt().toString(), status.toString(),
                     loan.getReturnedAt() == null ? "-" : loan.getReturnedAt().toString(),
+                    fine == null ? "-" : "$" + fine.getAmount().toPlainString(),
+                    fine == null ? "-" : fine.getStatus().toString(),
+                    fine == null || fine.getPaymentMethod() == null ? "-" : fine.getPaymentMethod().toString(),
                     display(loan.getLoanedByStaffName(), 24), display(loan.getReceivedByStaffName(), 24) });
         }
         printTable("BORROWING HISTORY", new String[] { "Loan ID", "Book / barcode", "Loaned", "Due", "Status",
-                "Returned", "Loaned by", "Received by" }, rows, "No borrowing history found.");
+                "Returned", "Fine amount", "Fine status", "Payment method", "Loaned by", "Received by" },
+                rows, "No borrowing history found.");
     }
 
     private void printUser(User user) throws LibraryException {
@@ -1185,15 +1196,17 @@ public final class MainMenu {
 
     private void payFine() throws LibraryException {
         int fineId = readInt("Fine ID", 1, Integer.MAX_VALUE);
-        PaymentMethod method = ask("Payment method (CASH/KHQR_ABA)", value -> {
+        String availableMethods = String.join("/", Arrays.stream(PaymentMethod.values())
+                .map(PaymentMethod::name).toList());
+        PaymentMethod method = ask("Payment method (" + availableMethods + ")", value -> {
             try {
                 return PaymentMethod.valueOf(value.toUpperCase(Locale.ROOT));
             } catch (IllegalArgumentException exception) {
-                throw new LibraryException("Choose CASH or KHQR_ABA.");
+                throw new LibraryException("Choose one of: " + availableMethods + ".");
             }
         });
         Fine fine = fineService.markPaid(currentUser.getId(), fineId, method);
-        System.out.println("Fine " + fine.getId() + " marked paid by " + method + ".");
+        System.out.println("Fine " + fine.getId() + " marked paid using " + fine.getPaymentMethod() + ".");
     }
 
     private void setActiveStatus() throws LibraryException {

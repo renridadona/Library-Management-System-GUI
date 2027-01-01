@@ -6,8 +6,8 @@
 <?import javafx.scene.layout.VBox?>
 <VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="main.java.library.uis.controllers.LoginFormController" alignment="CENTER" spacing="12" style="-fx-padding: 28;">
     <Label text="Library Management System" style="-fx-font-size: 22px;"/>
-    <TextField fx:id="usernameField" promptText="Username"/>
-    <PasswordField fx:id="passwordField" promptText="Password"/>
-    <Button text="Sign in" defaultButton="true"/>
+    <TextField fx:id="usernameField" promptText="Email" onAction="#signIn"/>
+    <PasswordField fx:id="passwordField" promptText="Password" onAction="#signIn"/>
+    <Button text="Sign in" defaultButton="true" onAction="#signIn"/>
     <Label fx:id="messageLabel"/>
 </VBox>

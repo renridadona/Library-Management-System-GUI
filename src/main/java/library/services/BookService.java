@@ -2,11 +2,15 @@ package main.java.library.services;
 
 import java.util.List;
 
-import main.java.library.daos.BookCopyDao;
-import main.java.library.daos.BookDao;
-import main.java.library.daos.CategoryDao;
-import main.java.library.daos.UserDao;
+import main.java.library.daos.JdbcBookCopyDao;
+import main.java.library.daos.JdbcBookDao;
+import main.java.library.daos.JdbcCategoryDao;
+import main.java.library.daos.JdbcUserDao;
 import main.java.library.exceptions.LibraryException;
+import main.java.library.interfaces.BookCopyDao;
+import main.java.library.interfaces.BookDao;
+import main.java.library.interfaces.CategoryDao;
+import main.java.library.interfaces.UserDao;
 import main.java.library.models.catalogs.Book;
 
 /**
@@ -25,11 +29,11 @@ public final class BookService {
     private final UserDao userDao;
 
     public BookService() {
-        this(new BookDao(), new CategoryDao(), new UserDao(), new BookCopyDao());
+        this(new JdbcBookDao(), new JdbcCategoryDao(), new JdbcUserDao(), new JdbcBookCopyDao());
     }
 
     public BookService(BookDao bookDao, CategoryDao categoryDao, UserDao userDao) {
-        this(bookDao, categoryDao, userDao, new BookCopyDao());
+        this(bookDao, categoryDao, userDao, new JdbcBookCopyDao());
     }
 
     public BookService(BookDao bookDao, CategoryDao categoryDao, UserDao userDao, BookCopyDao bookCopyDao) {

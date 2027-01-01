@@ -2,8 +2,9 @@ package main.java.library.services;
 
 import java.util.Arrays;
 import java.util.Locale;
-import main.java.library.daos.UserDao;
+import main.java.library.daos.JdbcUserDao;
 import main.java.library.exceptions.LibraryException;
+import main.java.library.interfaces.UserDao;
 import main.java.library.models.users.User;
 import main.java.library.utils.PasswordHasher;
 
@@ -20,7 +21,7 @@ public final class UserService {
     private final PasswordHasher passwordHasher;
 
     public UserService() {
-        this(new UserDao(), new PasswordHasher());
+        this(new JdbcUserDao(), new PasswordHasher());
     }
 
     public UserService(UserDao userDao, PasswordHasher passwordHasher) {

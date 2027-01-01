@@ -8,14 +8,14 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
-import main.java.library.interfaces.CrudService;
+import main.java.library.interfaces.BookCopyDao;
 import main.java.library.models.catalogs.BookCopy;
 import main.java.library.models.catalogs.CopyStatus;
 import main.java.library.utils.DatabaseConnection;
 import main.java.library.utils.DatabaseHelper;
 
 /** JDBC persistence for physical book copies. */
-public class BookCopyDao implements CrudService<BookCopy> {
+public class JdbcBookCopyDao implements BookCopyDao {
 
     private static final String SELECT_COLUMNS = "c.id, c.book_id, c.barcode, c.status, b.title, "
             + "EXISTS (SELECT 1 FROM loans l WHERE l.book_copy_id = c.id AND l.returned_at IS NULL) "

@@ -4,8 +4,9 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Locale;
 
-import main.java.library.daos.StaffDao;
+import main.java.library.daos.JdbcStaffDao;
 import main.java.library.exceptions.LibraryException;
+import main.java.library.interfaces.StaffDao;
 import main.java.library.models.users.Role;
 import main.java.library.models.users.Staff;
 import main.java.library.models.users.User;
@@ -20,7 +21,7 @@ public final class StaffService {
     private final PasswordHasher passwordHasher;
 
     public StaffService() {
-        this(new StaffDao(), new PasswordHasher());
+        this(new JdbcStaffDao(), new PasswordHasher());
     }
 
     public StaffService(StaffDao staffDao, PasswordHasher passwordHasher) {

@@ -9,6 +9,11 @@
     <Label fx:id="phoneLabel" text="Phone"/>
     <Label fx:id="roleLabel" text="Role"/>
     <Label fx:id="statusLabel" text="Status"/>
-    <Button text="Borrowing history"/>
-    <Button text="Close" cancelButton="true"/>
+    <Button text="Borrowing history" onAction="#borrowingHistory"/>
+    <Button fx:id="editButton" text="Edit profile" onAction="#editStaff"/>
+    <Button fx:id="editAccountButton" text="Edit account details" onAction="#editAccount"/>
+    <Button fx:id="resetPasswordButton" text="Reset password" onAction="#resetPassword"/>
+    <Button fx:id="roleButton" onAction="#toggleRole"/>
+    <Button fx:id="activeButton" onAction="#toggleActive"/>
+    <Button text="Close" cancelButton="true" onAction="#close"/>
 </VBox>

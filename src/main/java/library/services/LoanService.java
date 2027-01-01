@@ -7,12 +7,17 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
-import main.java.library.daos.BookCopyDao;
-import main.java.library.daos.LoanDao;
-import main.java.library.daos.MemberDao;
-import main.java.library.daos.StaffDao;
-import main.java.library.daos.UserDao;
+import main.java.library.daos.JdbcBookCopyDao;
+import main.java.library.daos.JdbcLoanDao;
+import main.java.library.daos.JdbcMemberDao;
+import main.java.library.daos.JdbcStaffDao;
+import main.java.library.daos.JdbcUserDao;
 import main.java.library.exceptions.LibraryException;
+import main.java.library.interfaces.BookCopyDao;
+import main.java.library.interfaces.LoanDao;
+import main.java.library.interfaces.MemberDao;
+import main.java.library.interfaces.StaffDao;
+import main.java.library.interfaces.UserDao;
 import main.java.library.models.catalogs.BookCopy;
 import main.java.library.models.catalogs.CopyStatus;
 import main.java.library.models.loans.Loan;
@@ -42,7 +47,7 @@ public final class LoanService {
     private final Clock clock;
 
     public LoanService() {
-        this(new LoanDao(), new BookCopyDao(), new UserDao(), new MemberDao(), new StaffDao(),
+        this(new JdbcLoanDao(), new JdbcBookCopyDao(), new JdbcUserDao(), new JdbcMemberDao(), new JdbcStaffDao(),
                 LibrarySettings.DEFAULT_MEMBER_LOAN_DAYS, LibrarySettings.DEFAULT_STAFF_LOAN_DAYS,
                 Clock.systemDefaultZone());
     }
@@ -87,7 +92,27 @@ public final class LoanService {
         }
     }
 
-    public List<Loan> listByBorrowerId(int borrowerUserId) throws LibraryException {
+    public List<Loan> listByBorrowerId(int actorUserId, int borrowerUserId) throws LibraryException {
+        if (actorUserId <= 0 || borrowerUserId <= 0) {
+            throw new LibraryException("Acting user and borrower ids must be positive.");
+        }
+        try {
+            main.java.library.models.users.User actor = userDao.findById(actorUserId);
+            if (actor == null || !actor.isActive()) {
+                throw new LibraryException("An active account is required to view borrowing history.");
+            }
+            boolean staffOrAdmin = actor.getRole() == main.java.library.models.users.Role.STAFF
+                    || actor.getRole() == main.java.library.models.users.Role.ADMIN;
+            if (actorUserId != borrowerUserId && !staffOrAdmin) {
+                throw new LibraryException("Only staff or administrators may view another borrower's history.");
+            }
+            return findLoansByBorrowerId(borrowerUserId);
+        } catch (IllegalStateException exception) {
+            throw new LibraryException("Borrowing history permissions could not be verified.", exception);
+        }
+    }
+
+    private List<Loan> findLoansByBorrowerId(int borrowerUserId) throws LibraryException {
         requireId(borrowerUserId, "Borrower user id");
         try {
             return loanDao.findByBorrowerId(borrowerUserId);

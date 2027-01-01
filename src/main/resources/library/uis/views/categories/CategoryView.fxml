@@ -3,13 +3,22 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 <VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="main.java.library.uis.controllers.categories.CategoryController" spacing="10" style="-fx-padding: 16;">
     <Label text="Categories" style="-fx-font-size: 22px;"/>
-    <HBox spacing="8"><Button text="Add category"/><Button text="View details"/></HBox>
+    <HBox spacing="8">
+        <TextField fx:id="searchField" promptText="Search by category name" onAction="#search"/>
+        <Button text="Search" onAction="#search"/>
+        <Button fx:id="addButton" text="Add category" onAction="#createCategory"/>
+    </HBox>
     <TableView fx:id="categoryTable" VBox.vgrow="ALWAYS">
-        <columns><TableColumn text="Category ID"/><TableColumn text="Name"/><TableColumn text="Description"/></columns>
+        <columns>
+            <TableColumn fx:id="idColumn" text="Category ID"/>
+            <TableColumn fx:id="nameColumn" text="Name"/>
+            <TableColumn fx:id="descriptionColumn" text="Description"/>
+        </columns>
         <placeholder><Label text="No categories to display"/></placeholder>
     </TableView>
 </VBox>

@@ -3,8 +3,9 @@ package main.java.library.services;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Locale;
-import main.java.library.daos.MemberDao;
+import main.java.library.daos.JdbcMemberDao;
 import main.java.library.exceptions.LibraryException;
+import main.java.library.interfaces.MemberDao;
 import main.java.library.models.users.Member;
 import main.java.library.models.users.MemberStatus;
 import main.java.library.models.users.User;
@@ -21,7 +22,7 @@ public final class MemberService {
     private final PasswordHasher passwordHasher;
 
     public MemberService() {
-        this(new MemberDao(), new PasswordHasher());
+        this(new JdbcMemberDao(), new PasswordHasher());
     }
 
     public MemberService(MemberDao memberDao, PasswordHasher passwordHasher) {
