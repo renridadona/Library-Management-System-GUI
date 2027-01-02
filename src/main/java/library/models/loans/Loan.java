@@ -7,6 +7,8 @@ public class Loan {
     private int id;
     private int bookCopyId;
     private String bookCopyDisplayName;
+    private String bookTitle;
+    private String barcode;
     private String bookAuthor;
     private int borrowerId;
     private String borrowerName;
@@ -44,6 +46,22 @@ public class Loan {
 
     public void setBookCopyDisplayName(String bookCopyDisplayName) {
         this.bookCopyDisplayName = bookCopyDisplayName;
+    }
+
+    public String getBookTitle() {
+        return bookTitle;
+    }
+
+    public void setBookTitle(String bookTitle) {
+        this.bookTitle = bookTitle;
+    }
+
+    public String getBarcode() {
+        return barcode;
+    }
+
+    public void setBarcode(String barcode) {
+        this.barcode = barcode;
     }
 
     public String getBookAuthor() {

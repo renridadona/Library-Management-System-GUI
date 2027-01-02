@@ -27,7 +27,7 @@ public class CheckOutFormController {
             StringConverter<User> userConverter = new StringConverter<>() {
                 @Override public String toString(User user) {
                     return user == null ? "" : user.getFirstName() + " "
-                            + user.getLastName() + " (#" + user.getId() + ")" + user.getRole();
+                            + user.getLastName() + " (#" + user.getId() + ") " + user.getRole();
                 }
                 @Override public User fromString(String value) {
                     return borrowerComboBox.getItems().stream()

@@ -34,7 +34,7 @@ public class JdbcLoanDao implements LoanDao {
     private static final String SELECT_COLUMNS = "l.id, l.book_copy_id, l.borrower_id, "
             + "l.loaned_by_staff_id, l.received_by_staff_id, l.loaned_at, l.due_at, l.returned_at, "
             + "l.fine_rate_per_day, CONCAT(b.title, ' / ', bc.barcode) AS copy_display_name, "
-            + "b.author AS book_author, "
+            + "b.title AS book_title, bc.barcode AS barcode, b.author AS book_author, "
             + "CONCAT(bu.first_name, ' ', bu.last_name) AS borrower_name, "
             + "CONCAT(lu.first_name, ' ', lu.last_name) AS loaned_by_staff_name, "
             + "CASE WHEN rs.id IS NULL THEN NULL ELSE CONCAT(ru.first_name, ' ', ru.last_name) END "
@@ -360,6 +360,8 @@ public class JdbcLoanDao implements LoanDao {
         loan.setReturnedAt(toLocalDateTime(resultSet.getTimestamp("returned_at")));
         loan.setFineRatePerDay(resultSet.getBigDecimal("fine_rate_per_day"));
         loan.setBookCopyDisplayName(resultSet.getString("copy_display_name"));
+        loan.setBookTitle(resultSet.getString("book_title"));
+        loan.setBarcode(resultSet.getString("barcode"));
         loan.setBookAuthor(resultSet.getString("book_author"));
         loan.setBorrowerName(resultSet.getString("borrower_name"));
         loan.setLoanedByStaffName(resultSet.getString("loaned_by_staff_name"));

@@ -16,6 +16,7 @@ import main.java.library.interfaces.UserDao;
 import main.java.library.models.loans.Fine;
 import main.java.library.models.loans.FineAdjustment;
 import main.java.library.models.loans.FineStatus;
+import main.java.library.models.loans.Loan;
 import main.java.library.models.loans.PaymentMethod;
 import main.java.library.models.users.Role;
 import main.java.library.models.users.User;
@@ -51,6 +52,29 @@ public final class FineService {
             return fineDao.listAll();
         } catch (IllegalStateException exception) {
             throw new LibraryException("Fines could not be listed.", exception);
+        }
+    }
+
+    /** Lists a loan's fines for its borrower or for an active staff/admin account. */
+    public List<Fine> listByLoanId(int actorUserId, int loanId) throws LibraryException {
+        requireId(actorUserId, "Acting user id");
+        requireId(loanId, "Loan id");
+        try {
+            User actor = userDao.findById(actorUserId);
+            if (actor == null || !actor.isActive()) {
+                throw new LibraryException("An active account is required to view loan fines.");
+            }
+            Loan loan = loanDao.findById(loanId);
+            if (loan == null) {
+                throw new LibraryException("Loan does not exist.");
+            }
+            boolean staffOrAdmin = actor.getRole() == Role.STAFF || actor.getRole() == Role.ADMIN;
+            if (actorUserId != loan.getBorrowerId() && !staffOrAdmin) {
+                throw new LibraryException("Only staff or administrators may view another borrower's fines.");
+            }
+            return fineDao.findByLoanId(loanId);
+        } catch (IllegalStateException exception) {
+            throw new LibraryException("Loan fines could not be loaded.", exception);
         }
     }
 
