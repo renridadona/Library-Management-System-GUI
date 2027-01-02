@@ -11,30 +11,31 @@ import javafx.util.StringConverter;
 import main.java.library.exceptions.LibraryException;
 import main.java.library.models.catalogs.BookCopy;
 import main.java.library.models.users.Member;
+import main.java.library.models.users.User;
 import main.java.library.uis.UiContext;
 import main.java.library.uis.UiDialogs;
 
 public class CheckOutFormController {
-    @FXML private ComboBox<Member> borrowerComboBox;
+    @FXML private ComboBox<User> borrowerComboBox;
     @FXML private ComboBox<BookCopy> copyComboBox;
     @FXML private TextField fineRateField;
 
     @FXML
     private void initialize() {
         try {
-            borrowerComboBox.setItems(FXCollections.observableArrayList(UiContext.get().members.listAll()));
-            StringConverter<Member> memberConverter = new StringConverter<>() {
-                @Override public String toString(Member member) {
-                    return member == null ? "" : member.getUser().getFirstName() + " "
-                            + member.getUser().getLastName() + " (#" + member.getId() + ")";
+            borrowerComboBox.setItems(FXCollections.observableArrayList(UiContext.get().users.listAll()));
+            StringConverter<User> userConverter = new StringConverter<>() {
+                @Override public String toString(User user) {
+                    return user == null ? "" : user.getFirstName() + " "
+                            + user.getLastName() + " (#" + user.getId() + ")" + user.getRole();
                 }
-                @Override public Member fromString(String value) {
+                @Override public User fromString(String value) {
                     return borrowerComboBox.getItems().stream()
-                            .filter(member -> toString(member).equals(value)).findFirst().orElse(null);
+                            .filter(user -> toString(user).equals(value)).findFirst().orElse(null);
                 }
             };
-            borrowerComboBox.setConverter(memberConverter);
-            borrowerComboBox.setCellFactory(ComboBoxListCell.forListView(memberConverter));
+            borrowerComboBox.setConverter(userConverter);
+            borrowerComboBox.setCellFactory(ComboBoxListCell.forListView(userConverter));
 
             var available = UiContext.get().copies.listAll().stream()
                     .filter(copy -> copy.getDisplayStatus().equalsIgnoreCase("AVAILABLE")).toList();
@@ -66,11 +67,11 @@ public class CheckOutFormController {
             String fineRateValue = fineRateField.getText().trim();
             if (fineRateValue.isEmpty()) {
                 context.loans.checkOutBook(context.getCurrentUser().getId(),
-                        borrowerComboBox.getValue().getUserId(), copyComboBox.getValue().getId());
+                        borrowerComboBox.getValue().getId(), copyComboBox.getValue().getId());
             } else {
                 BigDecimal fineRate = new BigDecimal(fineRateValue);
                 context.loans.checkOutBook(context.getCurrentUser().getId(),
-                        borrowerComboBox.getValue().getUserId(), copyComboBox.getValue().getId(), fineRate);
+                        borrowerComboBox.getValue().getId(), copyComboBox.getValue().getId(), fineRate);
             }
             UiDialogs.close(borrowerComboBox);
         } catch (NumberFormatException exception) {

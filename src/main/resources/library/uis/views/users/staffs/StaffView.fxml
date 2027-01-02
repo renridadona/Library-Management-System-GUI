@@ -16,11 +16,13 @@
     <TableView fx:id="staffTable" VBox.vgrow="ALWAYS">
         <columns>
             <TableColumn fx:id="idColumn" text="Staff ID"/>
+            <TableColumn fx:id="accountIdColumn" text="Account ID"/>
             <TableColumn fx:id="nameColumn" text="Name"/>
             <TableColumn fx:id="emailColumn" text="Email"/>
             <TableColumn fx:id="positionColumn" text="Position"/>
             <TableColumn fx:id="roleColumn" text="Role"/>
             <TableColumn fx:id="hiredAtColumn" text="Hired at"/>
+            <TableColumn fx:id="maxActiveLoansColumn" text="Max active loans"/>
         </columns>
         <placeholder><Label text="No staff accounts to display"/></placeholder>
     </TableView>

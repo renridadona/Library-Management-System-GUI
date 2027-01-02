@@ -117,6 +117,16 @@ public final class BookCopyService {
         }
     }
 
+    public boolean deleteCopy(int actorUserId, int copyId) throws LibraryException {
+        CatalogAuthorization.requireStaffOrAdmin(userDao, actorUserId);
+        requireId(copyId, "Book copy id");
+        try {
+            return bookCopyDao.delete(copyId);
+        } catch (IllegalStateException exception) {
+            throw new LibraryException("Book copy could not be deleted.", exception);
+        }
+    }
+
     public void updateCopy(int actorUserId, BookCopy updates) throws LibraryException {
         CatalogAuthorization.requireStaffOrAdmin(userDao, actorUserId);
         if (updates == null)

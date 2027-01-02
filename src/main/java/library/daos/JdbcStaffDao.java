@@ -485,7 +485,8 @@ public class JdbcStaffDao implements StaffDao {
             throw new IllegalArgumentException("Salary must not be negative.");
         }
 
-        String sql = "UPDATE staff SET position = ?, max_active_loans = ?, salary = ? WHERE id = ? AND user_id = ?";
+        String sql = "UPDATE staff SET position = ?, max_active_loans = ?, salary = ?, "
+                + "hired_at = COALESCE(?, hired_at) WHERE id = ? AND user_id = ?";
         return DatabaseHelper.inTransaction(connection -> {
             if (!hasActiveAdminActor(connection, actorUserId))
                 return false;
@@ -499,8 +500,9 @@ public class JdbcStaffDao implements StaffDao {
                     statement.setNull(3, Types.NUMERIC);
                 else
                     statement.setBigDecimal(3, staff.getSalary());
-                statement.setInt(4, staff.getId());
-                statement.setInt(5, staff.getUserId());
+                setTimestamp(statement, 4, staff.getHiredAt());
+                statement.setInt(5, staff.getId());
+                statement.setInt(6, staff.getUserId());
                 return statement.executeUpdate() == 1;
             }
         });

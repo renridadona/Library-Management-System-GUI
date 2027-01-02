@@ -20,7 +20,6 @@ import main.java.library.models.users.User;
 import main.java.library.uis.TableContextMenus;
 import main.java.library.uis.UiContext;
 import main.java.library.uis.UiDialogs;
-import main.java.library.uis.controllers.profile.UpdateOwnProfileFormController;
 import main.java.library.uis.controllers.users.shared.PasswordResetFormController;
 
 public class MemberController {
@@ -33,6 +32,7 @@ public class MemberController {
     @FXML private TableColumn<Member, String> emailColumn;
     @FXML private TableColumn<Member, String> phoneColumn;
     @FXML private TableColumn<Member, Integer> accountIdColumn;
+    @FXML private TableColumn<Member, Integer> maxActiveLoansColumn;
     @FXML private Button addButton;
     private List<Member> allMembers = new ArrayList<>();
 
@@ -47,6 +47,7 @@ public class MemberController {
         phoneColumn.setCellValueFactory(cell -> new ReadOnlyStringWrapper(
                 nullToDash(cell.getValue().getUser().getPhone())));
         accountIdColumn.setCellValueFactory(new PropertyValueFactory<>("userId"));
+        maxActiveLoansColumn.setCellValueFactory(new PropertyValueFactory<>("maxActiveLoans"));
         boolean canManage = UiContext.get().isStaffOrAdmin();
         boolean isAdmin = UiContext.get().isAdmin();
         addButton.setVisible(canManage);
@@ -54,6 +55,8 @@ public class MemberController {
         TableContextMenus.install(memberTable, member -> {
             MenuItem details = new MenuItem("Details");
             details.setOnAction(event -> showDetails());
+            MenuItem borrowingHistory = new MenuItem("Borrowing History");
+            borrowingHistory.setOnAction(event -> showBorrowingHistory());
             MenuItem updateProfile = new MenuItem("Update Profile");
             updateProfile.setVisible(canManage);
             updateProfile.setOnAction(event -> updateProfile());
@@ -68,7 +71,7 @@ public class MemberController {
                     member.getUser().isActive() ? "Deactivate" : "Reactivate");
             toggleActive.setVisible(isAdmin);
             toggleActive.setOnAction(event -> toggleActive());
-            return new ContextMenu(details, updateProfile, suspend, resetPassword, toggleActive);
+            return new ContextMenu(details, borrowingHistory, updateProfile, suspend, resetPassword, toggleActive);
         });
         refresh();
     }
@@ -115,7 +118,7 @@ public class MemberController {
             Member details = UiContext.get().members.findById(selected.getId());
             UiDialogs.showModal("/library/uis/views/users/members/MemberDetailsModal.fxml",
                     "Member details", MemberDetailsController.class,
-                    controller -> controller.configure(details));
+                    controller -> controller.configure(details, false));
             refresh();
         } catch (java.io.IOException | LibraryException exception) {
             UiDialogs.showError("Member details could not be opened.", exception);
@@ -136,12 +139,20 @@ public class MemberController {
             return;
         }
         try {
-            UiDialogs.showModal("/library/uis/views/profile/UpdateOwnProfileFormModal.fxml",
-                    "Edit member profile", UpdateOwnProfileFormController.class,
-                    controller -> controller.configureMemberProfile(selected.getUser()));
+            Member details = UiContext.get().members.findById(selected.getId());
+            UiDialogs.showModal("/library/uis/views/users/members/MemberDetailsModal.fxml",
+                    "Edit member profile", MemberDetailsController.class,
+                    controller -> controller.configure(details, true));
             refresh();
-        } catch (java.io.IOException exception) {
-            UiDialogs.showError("The member profile form could not be opened.", exception);
+        } catch (java.io.IOException | LibraryException exception) {
+            UiDialogs.showError("The member profile could not be edited.", exception);
+        }
+    }
+
+    private void showBorrowingHistory() {
+        Member selected = memberTable.getSelectionModel().getSelectedItem();
+        if (selected != null) {
+            UiContext.get().showBorrowingHistoryFor(selected.getUserId());
         }
     }
 

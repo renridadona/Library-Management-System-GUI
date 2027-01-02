@@ -1,6 +1,7 @@
 package main.java.library.services;
 
 import java.security.SecureRandom;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Locale;
 import main.java.library.daos.JdbcMemberDao;
@@ -102,12 +103,20 @@ public final class MemberService {
     /** Suspends/reactivates a member and optionally changes its active-loan limit. */
     public void updateMemberByStaff(int actorUserId, int memberId, MemberStatus status,
                                     int maxActiveLoans) throws LibraryException {
+        updateMemberByStaff(actorUserId, memberId, status, maxActiveLoans, null);
+    }
+
+    public void updateMemberByStaff(int actorUserId, int memberId, MemberStatus status,
+                                    int maxActiveLoans, LocalDateTime joinedAt) throws LibraryException {
         requireId(actorUserId, "Actor user id");
         requireId(memberId, "Member id");
         if (status == null) throw new LibraryException("Member status is required.");
         if (maxActiveLoans < 0) throw new LibraryException("Maximum active loans must not be negative.");
+        if (joinedAt != null && joinedAt.isAfter(LocalDateTime.now())) {
+            throw new LibraryException("Joined date cannot be in the future.");
+        }
         try {
-            if (!memberDao.updateByStaff(actorUserId, memberId, status, maxActiveLoans)) {
+            if (!memberDao.updateByStaff(actorUserId, memberId, status, maxActiveLoans, joinedAt)) {
                 throw new LibraryException("Member update was not applied; check staff authorization and member state.");
             }
         } catch (IllegalStateException exception) {

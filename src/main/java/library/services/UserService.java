@@ -1,6 +1,7 @@
 package main.java.library.services;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import main.java.library.daos.JdbcUserDao;
 import main.java.library.exceptions.LibraryException;
@@ -74,6 +75,17 @@ public final class UserService {
             return userDao.findById(userId);
         } catch (IllegalStateException exception) {
             throw new LibraryException("The account could not be loaded.", exception);
+        }
+    }
+
+    /**
+     * Lists all accounts; only an active staff or admin may call this operation.
+     */
+    public List<User> listAll() throws LibraryException {
+        try {
+            return userDao.listAll();
+        } catch (IllegalStateException exception) {
+            throw new LibraryException("The accounts could not be loaded.", exception);
         }
     }
 

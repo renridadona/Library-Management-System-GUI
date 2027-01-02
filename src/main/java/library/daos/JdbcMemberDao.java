@@ -243,18 +243,26 @@ public class JdbcMemberDao implements MemberDao {
 
     /** Updates membership status and loan limit; the actor must be active staff or admin. */
     public boolean updateByStaff(int actorUserId, int memberId, MemberStatus status, int maxActiveLoans) {
+        return updateByStaff(actorUserId, memberId, status, maxActiveLoans, null);
+    }
+
+    @Override
+    public boolean updateByStaff(int actorUserId, int memberId, MemberStatus status, int maxActiveLoans,
+            LocalDateTime joinedAt) {
         requireId(actorUserId, "acting user");
         requireId(memberId, "member");
         if (status == null) throw new IllegalArgumentException("Member status must not be null.");
         if (maxActiveLoans < 0) throw new IllegalArgumentException("Maximum active loans must not be negative.");
 
-        String sql = "UPDATE members SET status = ?, max_active_loans = ? WHERE id = ?";
+        String sql = "UPDATE members SET status = ?, max_active_loans = ?, "
+                + "joined_at = COALESCE(?, joined_at) WHERE id = ?";
         return DatabaseHelper.inTransaction(connection -> {
             if (!hasActiveStaffOrAdminActor(connection, actorUserId)) return false;
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
                 statement.setString(1, status.name());
                 statement.setInt(2, maxActiveLoans);
-                statement.setInt(3, memberId);
+                setTimestamp(statement, 3, joinedAt);
+                statement.setInt(4, memberId);
                 return statement.executeUpdate() == 1;
             }
         });

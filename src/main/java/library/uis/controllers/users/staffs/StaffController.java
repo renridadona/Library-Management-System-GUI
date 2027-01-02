@@ -24,17 +24,20 @@ public class StaffController {
     @FXML private TextField searchField;
     @FXML private TableView<Staff> staffTable;
     @FXML private TableColumn<Staff, Integer> idColumn;
+    @FXML private TableColumn<Staff, Integer> accountIdColumn;
     @FXML private TableColumn<Staff, String> nameColumn;
     @FXML private TableColumn<Staff, String> emailColumn;
     @FXML private TableColumn<Staff, String> positionColumn;
     @FXML private TableColumn<Staff, String> roleColumn;
     @FXML private TableColumn<Staff, ?> hiredAtColumn;
+    @FXML private TableColumn<Staff, Integer> maxActiveLoansColumn;
     @FXML private Button createButton;
     private List<Staff> allStaff = new ArrayList<>();
 
     @FXML
     private void initialize() {
         idColumn.setCellValueFactory(new PropertyValueFactory<>("id"));
+        accountIdColumn.setCellValueFactory(new PropertyValueFactory<>("userId"));
         nameColumn.setCellValueFactory(cell -> new ReadOnlyStringWrapper(
                 cell.getValue().getUser().getFirstName() + " " + cell.getValue().getUser().getLastName()));
         emailColumn.setCellValueFactory(cell -> new ReadOnlyStringWrapper(cell.getValue().getUser().getEmail()));
@@ -42,12 +45,15 @@ public class StaffController {
         roleColumn.setCellValueFactory(cell -> new ReadOnlyStringWrapper(
                 cell.getValue().getUser().getRole().toString()));
         hiredAtColumn.setCellValueFactory(new PropertyValueFactory<>("hiredAt"));
+        maxActiveLoansColumn.setCellValueFactory(new PropertyValueFactory<>("maxActiveLoans"));
         boolean isAdmin = UiContext.get().isAdmin();
         createButton.setVisible(isAdmin);
         createButton.setManaged(isAdmin);
         TableContextMenus.install(staffTable, staff -> {
             MenuItem details = new MenuItem("Details");
             details.setOnAction(event -> showDetails());
+            MenuItem borrowingHistory = new MenuItem("Borrowing History");
+            borrowingHistory.setOnAction(event -> showBorrowingHistory());
             MenuItem updateProfile = new MenuItem("Update Profile");
             updateProfile.setVisible(isAdmin);
             updateProfile.setOnAction(event -> updateProfile());
@@ -60,7 +66,7 @@ public class StaffController {
             MenuItem toggleRole = new MenuItem("Promote/Demote Staff (Change roles)");
             toggleRole.setVisible(isAdmin);
             toggleRole.setOnAction(event -> toggleRole());
-            return new ContextMenu(details, updateProfile, resetPassword, toggleActive, toggleRole);
+            return new ContextMenu(details, borrowingHistory, updateProfile, resetPassword, toggleActive, toggleRole);
         });
         refresh();
     }
@@ -105,10 +111,17 @@ public class StaffController {
             Staff details = UiContext.get().staff.findById(selected.getId());
             UiDialogs.showModal("/library/uis/views/users/staffs/StaffDetailsModal.fxml",
                     "Staff details", StaffDetailsController.class,
-                    controller -> controller.configure(details));
+                    controller -> controller.configure(details, false));
             refresh();
         } catch (java.io.IOException | LibraryException exception) {
             UiDialogs.showError("Staff details could not be opened.", exception);
+        }
+    }
+
+    private void showBorrowingHistory() {
+        Staff selected = staffTable.getSelectionModel().getSelectedItem();
+        if (selected != null) {
+            UiContext.get().showBorrowingHistoryFor(selected.getUserId());
         }
     }
 
@@ -119,9 +132,9 @@ public class StaffController {
         }
         try {
             Staff details = UiContext.get().staff.findById(selected.getId());
-            UiDialogs.showModal("/library/uis/views/users/staffs/StaffCreationModal.fxml",
-                    "Edit staff profile", StaffCreationController.class,
-                    controller -> controller.configure(details));
+            UiDialogs.showModal("/library/uis/views/users/staffs/StaffDetailsModal.fxml",
+                    "Edit staff profile", StaffDetailsController.class,
+                    controller -> controller.configure(details, true));
             refresh();
         } catch (java.io.IOException | LibraryException exception) {
             UiDialogs.showError("Staff profile could not be edited.", exception);

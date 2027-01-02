@@ -142,6 +142,9 @@ public final class StaffService {
         if (profile.getSalary() != null && profile.getSalary().signum() < 0) {
             throw new LibraryException("Salary must not be negative.");
         }
+        if (profile.getHiredAt() != null && profile.getHiredAt().isAfter(LocalDateTime.now())) {
+            throw new LibraryException("Hired date cannot be in the future.");
+        }
         try {
             if (!staffDao.updateByAdmin(actorUserId, profile)) {
                 throw new LibraryException("Staff update was not applied; verify administrator authorization and profile state.");

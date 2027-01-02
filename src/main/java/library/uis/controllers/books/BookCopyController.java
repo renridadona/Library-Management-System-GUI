@@ -63,10 +63,13 @@ public class BookCopyController {
             MenuItem update = new MenuItem("Update");
             update.setVisible(canEdit);
             update.setOnAction(event -> editCopy());
+            MenuItem withdraw = new MenuItem("Withdraw");
+            withdraw.setVisible(canEdit);
+            withdraw.setOnAction(event -> withdrawCopy());
             MenuItem delete = new MenuItem("Delete");
             delete.setVisible(canEdit);
-            delete.setOnAction(event -> withdrawCopy());
-            return new ContextMenu(update, delete);
+            delete.setOnAction(event -> deleteCopy());
+            return new ContextMenu(update, withdraw, delete);
         });
         refresh();
     }
@@ -187,4 +190,22 @@ public class BookCopyController {
         }
     }
 
+    private void deleteCopy() {
+        BookCopy selected = copyTable.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            UiDialogs.showInformation("Select a book copy first.");
+            return;
+        }
+        if (!UiDialogs.confirm("Delete copy",
+                "Permanently delete copy " + selected.getId() + "?")) {
+            return;
+        }
+        try {
+            UiContext context = UiContext.get();
+            context.copies.deleteCopy(context.getCurrentUser().getId(), selected.getId());
+            refresh();
+        } catch (LibraryException exception) {
+            UiDialogs.showError("Book copy could not be deleted.", exception);
+        }
+    }
 }

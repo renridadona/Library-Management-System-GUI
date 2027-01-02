@@ -1,20 +1,35 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
-<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="main.java.library.uis.controllers.users.members.MemberDetailsController" spacing="10" style="-fx-padding: 20;">
-    <Label text="Member details" style="-fx-font-size: 20px;"/>
-    <Label fx:id="nameLabel" text="Name"/>
-    <Label fx:id="emailLabel" text="Email"/>
-    <Label fx:id="phoneLabel" text="Phone"/>
-    <Label fx:id="statusLabel" text="Status"/>
-    <Button text="Borrowing history" onAction="#borrowingHistory"/>
-    <Button fx:id="resetPasswordButton" text="Reset password" onAction="#resetPassword"/>
-    <Button fx:id="editProfileButton" text="Edit profile" onAction="#editProfile"/>
-    <ComboBox fx:id="statusComboBox" promptText="Member status"/>
-    <TextField fx:id="loanLimitField" promptText="Maximum active loans"/>
-    <Button text="Save member settings" onAction="#saveSettings"/>
-    <Button text="Close" cancelButton="true" onAction="#close"/>
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="main.java.library.uis.controllers.users.members.MemberDetailsController" spacing="12" prefWidth="760" style="-fx-padding: 20;">
+    <Label fx:id="titleLabel" text="Member details" style="-fx-font-size: 20px;"/>
+    <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS">
+        <content>
+            <GridPane hgap="12" vgap="10">
+                <VBox spacing="4" GridPane.columnIndex="0" GridPane.rowIndex="0"><Label text="ID"/><TextField fx:id="idField" editable="false"/></VBox>
+                <VBox spacing="4" GridPane.columnIndex="1" GridPane.rowIndex="0"><Label text="Account ID"/><TextField fx:id="accountIdField" editable="false"/></VBox>
+                <VBox spacing="4" GridPane.columnIndex="2" GridPane.rowIndex="0"><Label text="Membership ID"/><TextField fx:id="membershipNumberField" editable="false"/></VBox>
+                <VBox spacing="4" GridPane.columnIndex="0" GridPane.rowIndex="1"><Label text="Role"/><TextField fx:id="roleField" editable="false"/></VBox>
+                <VBox spacing="4" GridPane.columnIndex="1" GridPane.rowIndex="1"><Label text="First name"/><TextField fx:id="firstNameField"/></VBox>
+                <VBox spacing="4" GridPane.columnIndex="2" GridPane.rowIndex="1"><Label text="Last name"/><TextField fx:id="lastNameField"/></VBox>
+                <VBox spacing="4" GridPane.columnIndex="0" GridPane.rowIndex="2"><Label text="Email"/><TextField fx:id="emailField"/></VBox>
+                <VBox spacing="4" GridPane.columnIndex="1" GridPane.rowIndex="2"><Label text="Phone"/><TextField fx:id="phoneField"/></VBox>
+                <VBox spacing="4" GridPane.columnIndex="2" GridPane.rowIndex="2"><Label text="Gender"/><ComboBox fx:id="genderComboBox" maxWidth="Infinity"/></VBox>
+                <VBox spacing="4" GridPane.columnIndex="0" GridPane.rowIndex="3"><Label text="Status"/><ComboBox fx:id="statusComboBox" maxWidth="Infinity"/></VBox>
+                <VBox spacing="4" GridPane.columnIndex="1" GridPane.rowIndex="3"><Label text="Joined at"/><HBox spacing="6"><DatePicker fx:id="joinedAtPicker" maxWidth="Infinity"/><TextField fx:id="joinedAtTimeField" promptText="HH:mm" prefWidth="80"/></HBox></VBox>
+                <VBox spacing="4" GridPane.columnIndex="2" GridPane.rowIndex="3"><Label text="Max active loans"/><TextField fx:id="loanLimitField"/></VBox>
+            </GridPane>
+        </content>
+    </ScrollPane>
+    <HBox spacing="8" alignment="CENTER_RIGHT">
+        <Button text="Close" cancelButton="true" onAction="#close"/>
+        <Button fx:id="confirmButton" text="Confirm" defaultButton="true" onAction="#confirm"/>
+    </HBox>
 </VBox>

@@ -86,7 +86,7 @@ public class JdbcUserDao implements UserDao {
 
     @Override
     public List<User> listAll() {
-        String sql = "SELECT " + SELECT_COLUMNS + " FROM users ORDER BY id";
+        String sql = "SELECT " + SELECT_COLUMNS + " FROM users WHERE is_active = true ORDER BY id";
         List<User> users = new ArrayList<>();
 
         try (Connection connection = DatabaseConnection.getConnection();

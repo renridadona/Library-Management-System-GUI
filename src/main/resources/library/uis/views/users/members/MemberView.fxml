@@ -22,6 +22,7 @@
             <TableColumn fx:id="joinedColumn" text="Joined"/>
             <TableColumn fx:id="phoneColumn" text="Phone"/>
             <TableColumn fx:id="accountIdColumn" text="Account ID"/>
+            <TableColumn fx:id="maxActiveLoansColumn" text="Max active loans"/>
         </columns>
         <placeholder><Label text="No members to display"/></placeholder>
     </TableView>
